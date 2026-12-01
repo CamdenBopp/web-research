@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 import Foundation
 
 /// Lowers a JS expression (or statement body) to Swift of type `JSValue`, through

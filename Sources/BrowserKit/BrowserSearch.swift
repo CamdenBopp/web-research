@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 import Foundation
 
 /// Public, model-independent search facade. Hosts authorize the selected engine

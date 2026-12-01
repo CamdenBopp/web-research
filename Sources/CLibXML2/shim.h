@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 #ifndef CLIBXML2_SHIM_H
 #define CLIBXML2_SHIM_H
 

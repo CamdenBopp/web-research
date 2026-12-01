@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 // Manual test harness: fetch URLs through the BrowserKit extraction pipeline
 // and print the front matter plus a body sample. Not shipped in the app.
 

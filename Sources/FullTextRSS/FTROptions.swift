@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import Foundation
 
 /// Port of Full-Text RSS config.php — the subset that makes sense outside a

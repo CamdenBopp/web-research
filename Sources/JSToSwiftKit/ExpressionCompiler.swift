@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// Compiles n8n-style expression strings ahead of time into native Swift, so a
 /// workflow's expressions run as compiled Swift instead of being evaluated in
 /// JavaScriptCore (spec §65–66, §106).

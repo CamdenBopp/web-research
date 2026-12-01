@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// A recovered Swift type. The spec's rule is to expose the *strongest* valid
 /// Swift type at public boundaries and fall back to `JSValue` only when nothing
 /// stronger is provable.

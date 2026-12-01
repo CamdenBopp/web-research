@@ -69,7 +69,8 @@ Extraction uses the same three-stage strategy as the PHP original:
 
 ## License
 
-AGPL-3.0 (see LICENSE) — this is a derivative work of Full-Text RSS 3.8,
+Mixed MIT / AGPL-3.0-only (see [license map](../LICENSE)). The six
+FiveFilters-derived extraction files remain AGPL-3.0-only as derivatives of Full-Text RSS 3.8,
 copyright © Keyvan Minoukadeh / FiveFilters.org. The Readability module
 derives from php-readability (Apache-2.0, itself based on Arc90's
 readability.js). Site config files are public domain (CC0). This port is not

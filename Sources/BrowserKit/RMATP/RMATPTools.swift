@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 //
 //  RMATPTools.swift
 //  BrowserKit
@@ -328,7 +330,7 @@ extension RMATPRuntime {
     private func advertised(for issue: RMATPRequestDecoder.DecodeIssue, resource: ResourceID) -> [String] {
         let symbol = issue.address.flatMap { address -> FieldSymbol? in
             guard let namespace = resourceNamespace(resource) else { return nil }
-            return symbol(at: address, in: namespace)
+            return self.symbol(at: address, in: namespace)
         }
 
         switch issue.kind {

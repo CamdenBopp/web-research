@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 //
 //  Events.swift
 //  BrowserKit — JSDOM tier

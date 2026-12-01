@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 // test_url evaluation harness (ROADMAP "sequencing" step 1).
 //
 // The bundled ftr-site-config rules carry author-maintained `test_url:`

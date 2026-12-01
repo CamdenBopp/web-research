@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// A lexical token from JS/TS source, with source position for diagnostics and
 /// (later) source maps.
 public struct Token: Equatable {

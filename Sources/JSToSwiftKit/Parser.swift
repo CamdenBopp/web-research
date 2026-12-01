@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// A recursive-descent parser with a Pratt expression parser, per the spec's
 /// Swift-native front-end plan. Parsing and (later) semantic analysis stay
 /// separate.

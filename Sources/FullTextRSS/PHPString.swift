@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 import Foundation
 
 /// PHP string functions whose semantics the port depends on.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 import Foundation
 
 /// Access to the bundled ftr-site-config extraction rules (one hostname.txt

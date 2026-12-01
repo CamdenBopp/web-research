@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// A hand-written lexer for a modern JS/TS subset. No JavaScript tooling is
 /// involved — this is the first step toward the spec's Swift-native front end.
 public struct Lexer {

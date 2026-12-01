@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// The parsed source tree for the supported JS/TS subset. Kept separate from the
 /// Swift-facing model: this is source syntax, not the lowered output.
 public struct Program: Equatable {

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 import Foundation
 
 /// Byte scanners for the two whole-page rewrites Readability runs before

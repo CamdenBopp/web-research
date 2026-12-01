@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
+// Derived from Defuddle; upstream MIT notice: LICENSES/Defuddle-MIT.txt
 import Foundation
 import SwiftSoup
 

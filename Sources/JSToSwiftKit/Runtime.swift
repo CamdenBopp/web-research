@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// The dynamic value runtime emitted into generated packages (spec §10–11).
 /// Written entirely in Swift; it never invokes a JavaScript engine. Stored as a
 /// raw string so the source's own `\(…)` interpolations pass through verbatim.

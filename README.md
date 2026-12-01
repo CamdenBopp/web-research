@@ -17,7 +17,7 @@ The package is tested on macOS. iOS and visionOS are declared deployment targets
 Add this dependency to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.1.0")
+.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.1.1")
 ```
 
 Then add the library to your target:
@@ -97,6 +97,6 @@ swift run jstoswift --help
 
 ## License and provenance
 
-Distributed under AGPL-3.0; see [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). The FiveFilters extraction code carries its original AGPL notices. Readability, Defuddle, SwiftSoup, and site rules retain their respective notices and terms.
+Original code is MIT licensed. Six FiveFilters-derived extraction files remain AGPL-3.0-only; Readability retains Apache-2.0, and site rules retain CC0. See the file-level [license map](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). This is a mixed-license project, rather than an option to use the FiveFilters code under MIT. The combined `WebResearch` and `BrowserKit` products link AGPL code and must be distributed in compliance with AGPL; individual MIT files remain available under MIT.
 
 This repository is a separate snapshot of the local packages, consolidated on December 1, 2026. It does not replace or modify those packages. Local benchmark reports and the disposable model evaluation harness are omitted.

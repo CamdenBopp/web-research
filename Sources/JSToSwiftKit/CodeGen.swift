@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Camden Bopp
 /// A recovered public Swift signature — the API-recovery stage's output, kept
 /// separate from body lowering so the public surface is strongly typed even when
 /// (later) the implementation must be dynamic.
