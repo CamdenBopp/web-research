@@ -1,0 +1,8 @@
+title: //h1[@class='entry-title']
+body: //div[@class='entry-content']
+author: //meta[@name='author']/@content
+date: //meta[@property='article:published_time']/@content
+strip: //div[@id='sidebar']
+strip_id_or_class: nav
+prune: no
+test_url: https://example.com/articles/first

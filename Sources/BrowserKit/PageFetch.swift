@@ -1,0 +1,42 @@
+//
+//  PageFetch.swift
+//  BrowserKit
+//
+//  Public facade over PageReader for hosts and tools that just want the
+//  extracted document for a URL (the app's search loop uses PageReader
+//  internally; this is the same cache and pipeline).
+//
+
+import Foundation
+
+public enum PageFetch {
+    public struct Result: Sendable {
+        public var text: String
+        public var finalURL: URL
+        public var wasCached: Bool
+    }
+
+    public static func fetch(_ url: URL) async throws -> Result {
+        let (page, cached) = try await PageReader.shared.page(for: url)
+        return Result(text: page.text, finalURL: page.finalURL, wasCached: cached)
+    }
+}
+
+/// A PageReader with its own transport — used to run the pipeline over a
+/// cassette (record or replay) instead of the shared live session.
+public final class PageSession: Sendable {
+    private let reader: PageReader
+
+    public init(transport: any HTTPTransport) {
+        reader = PageReader(transport: transport)
+    }
+
+    public convenience init(cassetteDirectory: URL, mode: CassetteMode) {
+        self.init(transport: CassetteTransport(directory: cassetteDirectory, mode: mode))
+    }
+
+    public func fetch(_ url: URL) async throws -> PageFetch.Result {
+        let (page, cached) = try await reader.page(for: url)
+        return PageFetch.Result(text: page.text, finalURL: page.finalURL, wasCached: cached)
+    }
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>Example News &amp; Views</title>
+  <link>https://example.com/</link>
+  <description>Test feed for RSSParse</description>
+  <language>en-us</language>
+  <item>
+    <title>First article &#8212; big news</title>
+    <link>https://example.com/articles/first</link>
+    <guid isPermaLink="false">example-guid-001</guid>
+    <pubDate>Mon, 27 Jul 2026 09:30:00 +0000</pubDate>
+    <dc:creator>Jane Writer</dc:creator>
+    <description>Summary of the &lt;b&gt;first&lt;/b&gt; article.</description>
+    <content:encoded><![CDATA[<p>Partial <em>content</em> from the feed.</p>]]></content:encoded>
+    <category>News</category>
+  </item>
+  <item>
+    <title>Second article</title>
+    <link>https://example.com/articles/second</link>
+    <pubDate>Tue, 28 Jul 2026 18:00:00 +0000</pubDate>
+    <description>Second summary.</description>
+  </item>
+</channel>
+</rss>
