@@ -145,7 +145,9 @@ enum PayloadRecovery {
                 return nil
             }
         }
-        let body = article["articleBody"] as? String
+        let types = (article["@type"] as? [String]) ?? (article["@type"] as? String).map { [$0] } ?? []
+        let recipe = types.contains { $0.lowercased() == "recipe" } ? recipeBody(article) : nil
+        let body = recipe ?? (article["articleBody"] as? String)
         return Recovered(
             title: (article["headline"] as? String) ?? (article["name"] as? String),
             author: names(article["author"]),
@@ -153,8 +155,34 @@ enum PayloadRecovery {
             description: article["description"] as? String,
             bodyHTML: nil,
             bodyText: (body?.isEmpty == false) ? body : nil,
-            source: "payload/json-ld"
+            source: recipe == nil ? "payload/json-ld" : "payload/json-ld/recipe"
         )
+    }
+
+    /// Recipe prose often lives outside the container selected by old site rules.
+    /// Recover the typed ingredients and steps rather than returning only the intro.
+    private static func recipeBody(_ recipe: [String: Any]) -> String? {
+        func plain(_ text: String) -> String {
+            (try? SwiftSoup.parseBodyFragment(text).text()) ?? text
+        }
+        func steps(_ value: Any?, depth: Int = 0) -> [String] {
+            guard depth < 8 else { return [] }
+            if let text = value as? String { return [plain(text)] }
+            if let array = value as? [Any] { return array.flatMap { steps($0, depth: depth + 1) } }
+            if let object = value as? [String: Any] {
+                if let items = object["itemListElement"] { return steps(items, depth: depth + 1) }
+                if let text = object["text"] as? String { return [plain(text)] }
+            }
+            return []
+        }
+        let ingredients = (recipe["recipeIngredient"] as? [String] ?? []).map(plain).filter { !$0.isEmpty }
+        let instructions = steps(recipe["recipeInstructions"]).filter { !$0.isEmpty }
+        guard !ingredients.isEmpty, !instructions.isEmpty else { return nil }
+        var sections: [String] = []
+        if let description = recipe["description"] as? String { sections.append(plain(description)) }
+        sections.append("## Ingredients\n\n" + ingredients.map { "- " + $0 }.joined(separator: "\n"))
+        sections.append("## Directions\n\n" + instructions.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n\n"))
+        return sections.joined(separator: "\n\n")
     }
 
     // MARK: - Next.js
@@ -255,7 +283,17 @@ enum PayloadRecovery {
             }
 
             guard trimmed.count >= 400 else { return }
+            // Opaque asset manifests and numeric hydration tables are not prose,
+            // even when they happen to be the longest string on a page.
+            let words = trimmed.split(whereSeparator: { $0.isWhitespace })
+            let proseWords = words.filter { word in
+                let token = word.trimmingCharacters(in: .punctuationCharacters)
+                return token.count >= 2 && token.contains(where: { $0.isLetter }) &&
+                    !word.contains("/") && !word.contains("\\") && !word.contains(":")
+            }.count
+            guard proseWords >= 12 else { return }
             let looksHTML = trimmed.contains("<p") || trimmed.contains("</") || trimmed.contains("<br")
+            guard bodyKeys.contains(normalized) || looksHTML else { return }
             var score = trimmed.count
             if bodyKeys.contains(normalized) { score += 100_000 }
             if looksHTML { score += 50_000 }

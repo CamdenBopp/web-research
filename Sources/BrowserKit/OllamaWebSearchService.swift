@@ -618,7 +618,7 @@ public final class OllamaWebSearchService: @unchecked Sendable {
             let isFree: Bool
             switch error {
             case .newsIndexLink, .unsupportedContentType: isFree = true
-            case .httpStatus, .emptyContent: isFree = false
+            case .httpStatus, .emptyContent, .accessChallenge: isFree = false
             }
             return ToolOutcome(
                 content: "Failed to fetch \(url.absoluteString): \(error.localizedDescription)",

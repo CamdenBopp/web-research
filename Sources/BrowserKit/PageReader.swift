@@ -44,6 +44,7 @@ actor PageReader {
         case httpStatus(Int)
         case newsIndexLink
         case emptyContent
+        case accessChallenge
 
         var errorDescription: String? {
             switch self {
@@ -53,6 +54,8 @@ actor PageReader {
                 return "Server returned HTTP \(code)."
             case .newsIndexLink:
                 return "This is a Google News index link that only serves a JavaScript redirect. Search the article's headline with web_search and fetch the publisher's URL instead."
+            case .accessChallenge:
+                return "The site returned a browser verification challenge instead of page content. Try another source or open the URL in a browser."
             case .emptyContent:
                 return "No readable content found on the page."
             }
@@ -157,7 +160,7 @@ actor PageReader {
             throw PageError.httpStatus(status)
         }
 
-        let finalURL = response.url ?? url
+        var finalURL = response.url ?? url
         let mimeType = (response.mimeType ?? "").lowercased()
         let text: String
         var structured: StructuredPayload?
@@ -181,7 +184,10 @@ actor PageReader {
             // instead of assuming UTF-8; mojibake poisons everything after.
             let contentTypeHeader = http?.value(forHTTPHeaderField: "Content-Type")
             let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes), contentTypeHeader: contentTypeHeader)
-            text = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
+            if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
+            let extracted = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
+            text = extracted.document.rendered(url: extracted.url)
+            finalURL = extracted.url
         } else if mimeType.hasPrefix("text/") {
             text = String(decoding: data.prefix(Self.maxTextLength), as: UTF8.self)
         } else {
@@ -203,7 +209,16 @@ actor PageReader {
     /// HTML extraction pipeline: FiveFilters → payload recovery → Defuddle,
     /// with a one-shot AMP-alternate retry when the whole chain comes back
     /// thin, and the JS-shell warning as the last resort.
-    private nonisolated func extractHTMLPipeline(html: String, url: URL, allowAlternate: Bool) async -> String {
+    private nonisolated func extractHTMLPipeline(html: String, url: URL, allowAlternate: Bool) async -> (document: ExtractedDocument, url: URL) {
+        if let dataURL = DocCRecovery.dataURL(html: html, pageURL: url) {
+            var request = URLRequest(url: dataURL, timeoutInterval: 12)
+            request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
+            if let (data, response) = try? await transport.data(for: request), data.count <= Self.maxHTMLBytes,
+               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+               let document = DocCRecovery.document(data: data, pageURL: url) {
+                return (document, url)
+            }
+        }
         var document = Self.extractHTMLDocument(html: html, url: url)
 
         // Surface a declared feed alternate: on index/listing pages it is the
@@ -216,27 +231,24 @@ actor PageReader {
             // Redirect stub pages (meta refresh / location.replace) — the page
             // itself says it is not the content. Follow once.
             if let target = Self.redirectTargetURL(inHTML: html, baseURL: url),
-               let targetHTML = try? await fetchAlternateHTML(target) {
-                var redirected = Self.extractHTMLDocument(html: targetHTML, url: target)
-                if let feed = FeedParser.discoverFeedURL(inHTML: targetHTML, baseURL: target) {
-                    redirected.feedURL = feed.absoluteString
-                }
-                if !redirected.isThin {
-                    redirected.warnings.append("Followed the page's redirect stub to \(target.absoluteString).")
-                    return redirected.rendered(url: target)
-                }
+               let alternate = try? await fetchAlternateHTML(target) {
+                var redirected = await extractHTMLPipeline(html: alternate.html, url: alternate.url, allowAlternate: false)
+                redirected.document.warnings.append("Followed the page's redirect stub to \(alternate.url.absoluteString).")
+                // Keep the destination even when it is another app shell, so
+                // callers don't mistake the original redirect for the document.
+                return redirected
             }
 
             // One extra request to a script-free AMP rendering beats anything
             // an execution tier could do (spec §5.4). Single hop, never
             // recursive.
             if let amp = Self.ampAlternateURL(inHTML: html, baseURL: url),
-               let ampHTML = try? await fetchAlternateHTML(amp) {
-                var ampDocument = Self.extractHTMLDocument(html: ampHTML, url: amp)
+               let alternate = try? await fetchAlternateHTML(amp) {
+                var ampDocument = Self.extractHTMLDocument(html: alternate.html, url: alternate.url)
                 if !ampDocument.isThin {
                     ampDocument.extractor += "+amp"
                     ampDocument.warnings.append("Content recovered via the page's AMP alternate.")
-                    return ampDocument.rendered(url: url)
+                    return (ampDocument, url)
                 }
             }
         }
@@ -270,7 +282,7 @@ actor PageReader {
                     if let feed = FeedParser.discoverFeedURL(inHTML: html, baseURL: url) {
                         rendered.feedURL = feed.absoluteString
                     }
-                    return rendered.rendered(url: url)
+                    return (rendered, url)
                 }
             }
         }
@@ -287,7 +299,7 @@ actor PageReader {
             // Kept inline too so the model sees it even when skimming.
             document.body += "\n\n[\(warning) Try a different result for this content.]"
         }
-        return document.rendered(url: url)
+        return (document, url)
     }
 
     /// One pass of the extractor chain over already-decoded HTML.
@@ -300,12 +312,33 @@ actor PageReader {
             return document
         }
 
+        let payload = PayloadRecovery.recover(html: html, url: url)
+        // Typed recipes contain the actual ingredients and instructions, even
+        // when generic extraction has already found a substantial introduction.
+        if let payload, payload.source == "payload/json-ld/recipe", payload.hasSubstantialBody,
+           let body = payload.bodyText {
+            return ExtractedDocument(title: payload.title, author: payload.author,
+                                     published: payload.published, description: payload.description,
+                                     extractor: payload.source, body: body)
+        }
+        // LaTeXML's document is explicit semantic content. Readability scoring
+        // otherwise mistakes a dense results table for the entire research paper.
+        if html.contains("ltx_document"), let parsed = try? SwiftSoup.parse(html, url.absoluteString),
+           let article = try? parsed.select("article.ltx_document").first(),
+           let markup = try? article.html(),
+           let body = try? DefuddleMarkdownRenderer.render(html: markup, baseURL: url), body.count >= 200 {
+            return ExtractedDocument(title: try? parsed.title(), extractor: "semantic/latexml", body: body)
+        }
+
         // 1. FiveFilters (site rules → autodetect → Readability). Wins when it
         //    finds enough: hand-written XPath preserves structure that payload
         //    plain text loses. Payload recovery backfills missing metadata.
         if var document = FullTextExtraction.extract(html: html, url: url) {
+            if let semantic = SemanticPageRecovery.recover(html: html, url: url, currentBodyLength: document.body.count) {
+                return semantic
+            }
             if document.title == nil || document.author == nil || document.published == nil {
-                if let payload = PayloadRecovery.recover(html: html, url: url) {
+                if let payload {
                     document.mergeMetadata(title: payload.title, author: payload.author,
                                            published: payload.published, description: payload.description)
                 }
@@ -313,9 +346,12 @@ actor PageReader {
             return document
         }
 
+        if let semantic = SemanticPageRecovery.recover(html: html, url: url, currentBodyLength: 0) {
+            return semantic
+        }
+
         // 2. Server-serialized payloads (JSON-LD articleBody, __NEXT_DATA__,
         //    state objects) — rescues most "JS-rendered" pages statically.
-        let payload = PayloadRecovery.recover(html: html, url: url)
         if let payload, payload.hasSubstantialBody {
             var body = ""
             if let markup = payload.bodyHTML {
@@ -433,7 +469,7 @@ actor PageReader {
         return resolved
     }
 
-    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> String {
+    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> (html: String, url: URL) {
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
@@ -442,8 +478,23 @@ actor PageReader {
         if let status = http?.statusCode, !(200..<300 ~= status) {
             throw PageError.httpStatus(status)
         }
-        return HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes),
-                                     contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
+        let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes),
+                                         contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
+        if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
+        return (html, response.url ?? url)
+    }
+
+    /// A successful HTTP response can still be an interstitial. Match known
+    /// challenge titles together with their markup rather than treating any
+    /// mention of JavaScript or access control in an article as a block.
+    static func isAccessChallenge(_ html: String) -> Bool {
+        guard let document = try? SwiftSoup.parse(html),
+              let title = try? document.title().lowercased() else { return false }
+        if title == "client challenge" { return html.contains("/_fs-ch-") }
+        if title == "just a moment..." || title == "just a moment…" {
+            return html.contains("cf-chl-") || html.contains("/cdn-cgi/challenge-platform/")
+        }
+        return false
     }
 
     /// Render a feed as a link-list document (spec §8.2: report non-prose

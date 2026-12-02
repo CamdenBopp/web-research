@@ -1,0 +1,788 @@
+{
+  "date": "2026-12-02",
+  "baselineCommit": "548cd2bc46c3802275b2e161a57fd45379eb76cc",
+  "method": "Baseline live responses recorded; after results replay the same bytes, with DocC render-node responses added from live follow-up requests. Body lengths are diagnostics, not quality scores.",
+  "curatedPages": [
+    {
+      "url": "https://www.swift.org/documentation/",
+      "before": {
+        "bodyCharacters": 271,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 3004,
+        "extractor": "payload/docc"
+      }
+    },
+    {
+      "url": "https://docs.python.org/3/tutorial/introduction.html",
+      "before": {
+        "bodyCharacters": 13714,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 13714,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Introduction",
+      "before": {
+        "bodyCharacters": 12153,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 12153,
+        "extractor": "defuddle"
+      }
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Swift_(programming_language)",
+      "before": {
+        "bodyCharacters": 100673,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 100673,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.bbc.com/news",
+      "before": {
+        "bodyCharacters": 10364,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 10364,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.theguardian.com/international",
+      "before": {
+        "bodyCharacters": 6007,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 6007,
+        "extractor": "defuddle"
+      }
+    },
+    {
+      "url": "https://news.ycombinator.com/",
+      "before": {
+        "bodyCharacters": 11687,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 11687,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://github.com/swiftlang/swift",
+      "before": {
+        "bodyCharacters": 5985,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 5985,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.nasa.gov/",
+      "before": {
+        "bodyCharacters": 1145,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 9251,
+        "extractor": "semantic/main"
+      }
+    },
+    {
+      "url": "https://www.npr.org/",
+      "before": {
+        "bodyCharacters": 779,
+        "extractor": "fivefilters+jsdom"
+      },
+      "after": {
+        "bodyCharacters": 4265,
+        "extractor": "semantic/headlines"
+      }
+    },
+    {
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "before": {
+        "bodyCharacters": 1164,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 47385,
+        "extractor": "semantic/latexml"
+      }
+    },
+    {
+      "url": "https://www.rust-lang.org/learn",
+      "before": {
+        "bodyCharacters": 285,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 3153,
+        "extractor": "semantic/main"
+      }
+    }
+  ],
+  "siteRuleSample": [
+    {
+      "host": "cn.nytimes.com",
+      "url": "https://cn.nytimes.com/asia-pacific/20221108/taiwan-bomb-shelters-keelung/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4613
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4613
+      }
+    },
+    {
+      "host": "optimizesmart.com",
+      "url": "https://www.optimizesmart.com/how-to-set-up-conversion-tracking-in-google-analytics-4/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 609
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "semantic/main",
+        "bodyCharacters": 2239
+      }
+    },
+    {
+      "host": "vulture.com",
+      "url": "http://www.vulture.com/2018/06/damsel-review.html",
+      "contains": [
+        "after her favorite candy"
+      ],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4317
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4317
+      }
+    },
+    {
+      "host": "watoday.com.au",
+      "url": "https://www.watoday.com.au/business/the-economy/no-one-died-behind-the-typo-on-the-new-50-note-20190618-p51yqg.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4625
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4625
+      }
+    },
+    {
+      "host": "ludwigshafen24.de",
+      "url": "https://www.ludwigshafen24.de/ludwigshafen/abfahrt-heinigstrasse-pruefung-monitoring-bruecke-hochstrasse-nord-auto-ludwigshafen-verkehr-91264126.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 7721
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 7721
+      }
+    },
+    {
+      "host": "reportermagazin.cz",
+      "url": "https://reportermagazin.cz/a/iJ3Hz/prosime-boha-aby-meli-cesti-lekari-dobry-zivot",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1778
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1778
+      }
+    },
+    {
+      "host": "chomsky.info",
+      "url": "https://chomsky.info/20150120/",
+      "contains": [
+        "The crimes also elicited a flood of commentary"
+      ],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 8975
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 8975
+      }
+    },
+    {
+      "host": "stratfor.com",
+      "url": "https://www.stratfor.com/analysis/russias-plans-arctic-supremacy",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1938
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1938
+      }
+    },
+    {
+      "host": "gokulkrishh.github.io",
+      "url": "https://gokulkrishh.github.io/Javascript-Guidelines/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 9352
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 9352
+      }
+    },
+    {
+      "host": "factuel.info",
+      "url": "http://www.factuel.info/article/cite-brulard-a-besancon-place-deconstructeurs-004924",
+      "contains": [],
+      "before": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      },
+      "after": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      }
+    },
+    {
+      "host": "japoninfos.com",
+      "url": "https://www.japoninfos.com/ces-marques-que-lon-croit-japonaises-mais-qui-ne-le-sont-pas.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4410
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4410
+      }
+    },
+    {
+      "host": "drupal.org",
+      "url": "http://drupal.org/node/1327354",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 383
+      },
+      "after": {
+        "status": "error",
+        "error": "The site returned a browser verification challenge instead of page content. Try another source or open the URL in a browser."
+      }
+    },
+    {
+      "host": "singularityhub.com",
+      "url": "http://singularityhub.com/2011/05/21/google-invades-your-home-android-phones-control-your-appliances-and-accessories-video/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 7506
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 7506
+      }
+    },
+    {
+      "host": "cmns.umd.edu",
+      "url": "https://cmns.umd.edu/news-events/features/4506",
+      "contains": [
+        "Internet censorship by authoritarian governments prohibits free and open access to information"
+      ],
+      "before": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      },
+      "after": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      }
+    },
+    {
+      "host": "androidcentral.com",
+      "url": "https://www.androidcentral.com/rss.xml",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "feedparser",
+        "bodyCharacters": 9487
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "feedparser",
+        "bodyCharacters": 9487
+      }
+    },
+    {
+      "host": "9to5google.com",
+      "url": "https://9to5google.com/2024/01/26/calculating-calculator-critiques-android-iphone/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 3069
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 3069
+      }
+    },
+    {
+      "host": "esquire.com",
+      "url": "https://www.esquire.com/features/impossible/price-is-right-perfect-bid-0810",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 31443
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 31443
+      }
+    },
+    {
+      "host": "allrecipes.com",
+      "url": "http://allrecipes.com/Recipe/Taco-Pie/Detail.aspx?src=rotd",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 292
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "payload/json-ld/recipe",
+        "bodyCharacters": 1005
+      }
+    },
+    {
+      "host": "alberta.ca",
+      "url": "https://www.alberta.ca/release.cfm?xID=7579378EB135E-E6C1-8702-086FA782A1D024EA",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 12419
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 12419
+      }
+    },
+    {
+      "host": "nplusonemag.com",
+      "url": "https://www.nplusonemag.com/online-only/online-only/the-outskirts-of-progress/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 8044
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 8044
+      }
+    },
+    {
+      "host": "mittelhessen.de",
+      "url": "https://www.mittelhessen.de/rss/lokales/hessen/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "feedparser",
+        "bodyCharacters": 3653
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "feedparser",
+        "bodyCharacters": 3653
+      }
+    },
+    {
+      "host": "callistaenterprise.se",
+      "url": "https://callistaenterprise.se/blogg/teknik/2016/05/27/building-a-microservice-with-golang/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 24111
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 24111
+      }
+    },
+    {
+      "host": "disclose.ngo",
+      "url": "https://disclose.ngo/fr/article/reconnaissance-faciale-la-police-desactive-le-logiciel-briefcam-apres-lenquete-de-disclose",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 10249
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 10249
+      }
+    },
+    {
+      "host": "computerworld.dk",
+      "url": "http://www.computerworld.dk/art/56748/test-din-viden-med-computerworlds-store-sommerquiz?a=fp_1&i=0",
+      "contains": [],
+      "before": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      },
+      "after": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      }
+    },
+    {
+      "host": "vg.no",
+      "url": "http://www.vg.no/spill/artikkel.php?artid=10003628",
+      "contains": [],
+      "before": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      },
+      "after": {
+        "status": "error",
+        "error": "Server returned HTTP 404."
+      }
+    },
+    {
+      "host": "24ways.org",
+      "url": "http://24ways.org/2011/composing-the-new-canon",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 30060
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 30060
+      }
+    },
+    {
+      "host": "wsws.org",
+      "url": "https://www.wsws.org/en/articles/2020/10/15/plot-o15.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 6602
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 6602
+      }
+    },
+    {
+      "host": "igen.fr",
+      "url": "http://www.igen.fr/itunes/2016/05/itunes-mis-jour-la-semaine-prochaine-contre-le-bug-de-suppression-de-musique-95803",
+      "contains": [],
+      "before": {
+        "status": "error",
+        "error": "Server returned HTTP 403."
+      },
+      "after": {
+        "status": "error",
+        "error": "Server returned HTTP 403."
+      }
+    },
+    {
+      "host": "xn--protin-bva.com",
+      "url": "http://xn--protin-bva.com/post/2009/06/09/SAV-Free-un-sketch-kafkaien",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 15323
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 15323
+      }
+    },
+    {
+      "host": "vimeo.com",
+      "url": "http://vimeo.com/35941909",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 376
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 376
+      }
+    },
+    {
+      "host": "krautreporter.de",
+      "url": "https://krautreporter.de/politik-und-macht/6268-7-schritte-wie-du-die-perfekte-verschworungserzahlung-erfindest",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 18158
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 18158
+      }
+    },
+    {
+      "host": "facebook.com",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=10154584776550183&id=294468630182",
+      "contains": [
+        "holding an extraordinary session in Brussels this month"
+      ],
+      "before": {
+        "status": "ok",
+        "extractor": "payload/json-island",
+        "bodyCharacters": 482
+      },
+      "after": {
+        "status": "THIN",
+        "extractor": "defuddle",
+        "bodyCharacters": 122
+      }
+    },
+    {
+      "host": "rue89bordeaux.com",
+      "url": "https://rue89bordeaux.com/2025/11/juge-pour-le-viol-dune-stagiaire-bordelaise-lavocat-alex-ursulet-acquitte-au-benefice-du-doute/",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 3662
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 3662
+      }
+    },
+    {
+      "host": "posteo.de",
+      "url": "https://posteo.de/blog/datensch%C3%BCtzer-beschlie%C3%9Fen-eu-leitlinie-zur-video%C3%BCberwachung",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 2570
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 2570
+      }
+    },
+    {
+      "host": "tagesspiegel.de",
+      "url": "https://www.tagesspiegel.de/berlin/das-leben-der-berliner-u-bahn-schnorrer-ich-hatte-mal-eine-firma-das-war-geil-/20489728.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1262
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 1262
+      }
+    },
+    {
+      "host": "iphonetweak.fr",
+      "url": "http://iphonetweak.fr/2016/05/20/apple-watch-deja-jailbreakee",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 407
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 407
+      }
+    },
+    {
+      "host": "antirez.com",
+      "url": "http://antirez.com/news/104",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4546
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4546
+      }
+    },
+    {
+      "host": ".blogspot.com",
+      "url": "http://themerryone.blogspot.com/2010/08/new-move-new-blog.html",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4630
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 4630
+      }
+    },
+    {
+      "host": "news.detik.com",
+      "url": "http://news.detik.com/read/2012/05/22/225531/1922307/10/menkeu-cek-soal-lolosnya-315-kg-sabu-dari-bea-cukai",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 735
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 735
+      }
+    },
+    {
+      "host": "interviewmagazine.com",
+      "url": "http://www.interviewmagazine.com/film/spike-jonze",
+      "contains": [],
+      "before": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 25345
+      },
+      "after": {
+        "status": "ok",
+        "extractor": "fivefilters",
+        "bodyCharacters": 25345
+      }
+    }
+  ],
+  "liveProviderSmoke": [
+    {
+      "bang": "g",
+      "count": 0,
+      "diagnostics": [
+        "Google: no organic results retrieved; the page may require JavaScript, consent, or a bot challenge. Try another engine; this is not evidence of no matching pages."
+      ],
+      "first_url": ""
+    },
+    {
+      "bang": "b",
+      "count": 8,
+      "diagnostics": [],
+      "first_url": "https://www.swift.com/"
+    },
+    {
+      "bang": "y",
+      "count": 7,
+      "diagnostics": [],
+      "first_url": "https://www.swift.org/"
+    },
+    {
+      "bang": "r",
+      "count": 0,
+      "diagnostics": [
+        "Reddit: HTTP 404 from www.reddit.com. No results retrieved."
+      ],
+      "first_url": ""
+    },
+    {
+      "bang": "gh",
+      "count": 8,
+      "diagnostics": [],
+      "first_url": "https://github.com/swiftlang/swift"
+    },
+    {
+      "bang": "m",
+      "count": 8,
+      "diagnostics": [
+        "Mastodon: hashtag posts visible to mastodon.social only; not exhaustive across the federation."
+      ],
+      "first_url": "https://mastodon.social/@ccarver/117713703171061153"
+    },
+    {
+      "bang": "ov",
+      "count": 8,
+      "diagnostics": [],
+      "first_url": "https://www.flickr.com/photos/29468339@N02/5840168826"
+    }
+  ]
+}

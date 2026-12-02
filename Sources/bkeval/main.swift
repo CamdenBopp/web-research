@@ -147,7 +147,7 @@ let outcomes: [EvalOutcome] = await withTaskGroup(of: EvalOutcome.self) { group 
                 let (extractor, body) = stripFrontMatter(result.text)
                 let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
                 let contains: Bool? = evalCase.contains.isEmpty ? nil :
-                    evalCase.contains.allSatisfy { result.text.range(of: $0, options: .caseInsensitive) != nil }
+                    evalCase.contains.allSatisfy { body.range(of: $0, options: .caseInsensitive) != nil }
                 return EvalOutcome(evalCase: evalCase, error: nil, extractor: extractor,
                                    bodyLength: trimmed.count,
                                    thin: trimmed.count < 200 || trimmed.contains("likely rendered with JavaScript"),
@@ -201,7 +201,7 @@ for outcome in outcomes.sorted(by: { $0.evalCase.host < $1.evalCase.host }) {
 print("""
 
 == Scoreboard ==
-fetched ok:   \(ok + thin) / \(outcomes.count)  (network/HTTP errors: \(errors))
+fetched ok:   \(ok + thin) / \(outcomes.count)  (fetch/extraction errors: \(errors))
 substantial:  \(ok)   thin: \(thin)
 test_contains: \(containsPass) passed, \(containsFail) missed (of \(containsPass + containsFail) checkable)
 extractors:   \(byExtractor.sorted { $0.value > $1.value }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))

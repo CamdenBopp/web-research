@@ -17,7 +17,7 @@ The package is tested on macOS. iOS and visionOS are declared deployment targets
 Add this dependency to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.1.1")
+.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.1.2")
 ```
 
 Then add the library to your target:
@@ -94,6 +94,10 @@ swift run jstoswift --help
 ```
 
 `bkeval` provides a manual extraction scoreboard over bundled site rules. Live engine smoke tests are opt-in with `BROWSERKIT_LIVE_ENGINES=1 swift test --filter AdditionalEngineTests.testLiveProviderSmoke`; the default suite uses fixtures and replay cassettes.
+
+## Website compatibility
+
+The [December 2026 website audit](Documentation/website-audit/2026-12-02.md) documents real-site failures, fixes, and remaining limits. Recovery includes DocC render-node JSON, typed recipe instructions, LaTeXML papers, and semantic landing-page regions. Browser-verification interstitials are reported as errors.
 
 ## License and provenance
 
