@@ -67,7 +67,7 @@ let research = OllamaWebSearchService(transcriptProvider: captions)
 
 The adapter is installed and enabled explicitly; adding YouTubeKit to an app alone does not change SwiftPM target dependencies. Existing compatible YouTubeKit installations can be shared by the adapter's dependency graph. You can also implement the core `YouTubeTranscriptProvider` protocol for another caption source, or pass a provider directly to `PageFetch.fetch(_:transcriptProvider:)`. Use `PageSession` for persistent caching.
 
-Captions retain language, automatic/translated-track notices, and timestamp links. Provider failures are reported before falling back to the readable page/description. In live validation, YouTube advertised tracks but returned empty timed-text responses; app-specific SDK request configuration may be needed. The adapter exposes `configureModel` for that configuration. Descriptions are never labeled as transcripts.
+Captions retain language, automatic/translated-track notices, and timestamp links. Provider failures are reported before falling back to the readable page/description. Live validation recovered 286 English caption segments for the sample video. The adapter uses the SDK's player metadata request and public caption decoders. Apps can supply SDK request settings through `configureModel`. Descriptions are never labeled as transcripts.
 
 ## Full-text RSS
 

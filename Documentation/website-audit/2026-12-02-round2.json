@@ -212,5 +212,14 @@
       "bodyCharacters": 1130,
       "extractor": "payload/docc"
     }
-  ]
+  ],
+  "optionalTranscriptIntegration": {
+    "package": "WebResearchYouTubeKit",
+    "sdk": "b5i/YouTubeKit 2.8.0",
+    "coreDependencyGraphContainsYouTubeKit": false,
+    "liveVideoID": "aircAruvnKk",
+    "liveLanguage": "en",
+    "liveCaptionSegments": 286,
+    "liveOutcome": "success after using the SDK player metadata request and public metadata decoder; initial SDK normal-info path produced empty caption responses"
+  }
 }
