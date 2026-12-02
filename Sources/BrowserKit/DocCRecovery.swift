@@ -34,6 +34,7 @@ enum DocCRecovery {
         guard let node = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               node["schemaVersion"] != nil, node["identifier"] is [String: Any] else { return nil }
         let references = node["references"] as? [String: [String: Any]] ?? [:]
+        var headingAnchors: [ExtractedHeadingAnchor] = []
         let metadata = node["metadata"] as? [String: Any] ?? [:]
         func linkURL(_ raw: String) -> String {
             // DocC reference URLs are relative to the deployment base, e.g.
@@ -69,6 +70,9 @@ enum DocCRecovery {
                 switch item["type"] as? String {
                 case "paragraph": return inline(item["inlineContent"] as? [[String: Any]] ?? [])
                 case "heading":
+                    if let title = item["text"] as? String, let anchor = item["anchor"] as? String {
+                        headingAnchors.append(.init(title: title, fragment: anchor))
+                    }
                     let level = max(1, min(6, item["level"] as? Int ?? 2))
                     return String(repeating: "#", count: level) + " " + (item["text"] as? String ?? "")
                 case "codeListing":
@@ -109,7 +113,10 @@ enum DocCRecovery {
         }
         for topic in node["topicSections"] as? [[String: Any]] ?? [] {
             var lines: [String] = []
-            if let title = topic["title"] as? String { lines.append("## " + title) }
+            if let title = topic["title"] as? String {
+                lines.append("## " + title)
+                if let anchor = topic["anchor"] as? String { headingAnchors.append(.init(title: title, fragment: anchor)) }
+            }
             for id in topic["identifiers"] as? [String] ?? [] {
                 guard let ref = references[id], let title = ref["title"] as? String, let url = ref["url"] as? String else { continue }
                 var line = "- [\(title)](\(linkURL(url)))"
@@ -121,6 +128,8 @@ enum DocCRecovery {
         }
         let body = sections.joined(separator: "\n\n")
         guard !body.isEmpty else { return nil }
-        return ExtractedDocument(title: metadata["title"] as? String, kind: "documentation", extractor: "payload/docc", body: body)
+        var document = ExtractedDocument(title: metadata["title"] as? String, kind: "documentation", extractor: "payload/docc", body: body)
+        document.headingAnchors = headingAnchors
+        return document
     }
 }

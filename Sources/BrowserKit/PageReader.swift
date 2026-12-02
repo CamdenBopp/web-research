@@ -26,233 +26,267 @@ actor PageReader {
     /// resource. Those go to RMATP instead of into the model's context: a
     /// 40 KB JSON payload windowed as text is exactly the failure mode the
     /// protocol exists to remove.
-    struct Page: Sendable {
+    struct Page: Sendable, Codable {
         let url: URL
         let finalURL: URL
         let text: String
         let fetchedAt: Date
+        var document: ResearchDocument
+        var expiresAt: Date
+        var cacheable: Bool
+        var wasRevalidated: Bool = false
         var structured: StructuredPayload?
+        var memoryCost: Int {
+            text.utf8.count + document.body.utf8.count + (structured?.data.count ?? 0) +
+                document.citations.reduce(4096) { $0 + $1.quote.utf8.count + 512 }
+        }
     }
 
-    struct StructuredPayload: Sendable {
+    struct StructuredPayload: Sendable, Codable {
         let kind: RMATPResourceKind
         let data: Data
     }
 
-    enum PageError: LocalizedError {
-        case unsupportedContentType(String)
-        case httpStatus(Int)
-        case newsIndexLink
-        case emptyContent
-        case accessChallenge
+    typealias PageError = ResearchError
 
-        var errorDescription: String? {
-            switch self {
-            case .unsupportedContentType(let type):
-                return "Unsupported content type \"\(type)\" — only HTML, plain text, and PDF pages can be read."
-            case .httpStatus(let code):
-                return "Server returned HTTP \(code)."
-            case .newsIndexLink:
-                return "This is a Google News index link that only serves a JavaScript redirect. Search the article's headline with web_search and fetch the publisher's URL instead."
-            case .accessChallenge:
-                return "The site returned a browser verification challenge instead of page content. Try another source or open the URL in a browser."
-            case .emptyContent:
-                return "No readable content found on the page."
-            }
-        }
+    private struct Flight {
+        let id: UUID
+        let task: Task<Page, Error>
+        var waiters: Set<UUID>
     }
-
     private var cache: [String: Page] = [:]
-    private var inflight: [String: Task<Page, Error>] = [:]
-
-    private let ttl: TimeInterval = 15 * 60
-    private let maxCachedPages = 24
-    /// Bound HTML parsing for unusually large pages. The resulting document
-    /// explicitly warns when the source exceeds this limit.
-    private static let maxHTMLBytes = 1_500_000
-    /// Cap on cached extraction length — windowed reads page within this.
-    private static let maxTextLength = 1_000_000
-
-    /// HTTP seam — live URLSession by default, cassette record/replay for
-    /// the harnesses and offline tests.
+    private var inflight: [String: Flight] = [:]
+    private let options: ResearchOptions
+    private let diskCache: ResearchDiskCache?
     private let transport: any HTTPTransport
-
-    /// When a page extracts thin, run its scripts through the JS-free renderer and
-    /// re-extract before giving up. On by default; the bound is `jsLimits`.
+    private let requestLimiter: ResearchLimiter
     private let transcriptProvider: (any YouTubeTranscriptProvider)?
     private let executesJavaScript: Bool
     private let jsLimits: EvaluationLimits
 
-    init(transport: (any HTTPTransport)? = nil,
-         executesJavaScript: Bool = true,
-         jsLimits: EvaluationLimits = .default,
-         transcriptProvider: (any YouTubeTranscriptProvider)? = nil) {
-        self.transport = transport ?? URLSessionTransport.shared
-        self.executesJavaScript = executesJavaScript
-        self.jsLimits = jsLimits
-        self.transcriptProvider = transcriptProvider
+    init(transport: (any HTTPTransport)? = nil, executesJavaScript: Bool? = nil,
+         jsLimits: EvaluationLimits = .default, transcriptProvider: (any YouTubeTranscriptProvider)? = nil,
+         options: ResearchOptions = .init(), limiter: ResearchLimiter? = nil) {
+        self.options = options
+        let requestLimiter = limiter ?? ResearchLimiter(total: max(1, options.maximumConcurrentRequests), perHost: max(1, options.maximumRequestsPerHost))
+        self.requestLimiter = requestLimiter
+        self.transport = ResearchTransport(wrapped: transport ?? URLSessionTransport(), options: options, limiter: requestLimiter)
+        self.executesJavaScript = executesJavaScript ?? options.executesJavaScript
+        self.jsLimits = jsLimits; self.transcriptProvider = transcriptProvider
+        self.diskCache = options.diskCacheDirectory.map { ResearchDiskCache(directory: $0, maximumBytes: options.maximumDiskCacheBytes, namespace: options.cacheNamespace) }
     }
 
-    /// Returns the extracted page, serving from cache when fresh.
-    /// `wasCached` lets callers charge fetch budgets only for network work.
     func page(for url: URL) async throws -> (page: Page, wasCached: Bool) {
+        try options.validate(); try Task.checkCancellation()
         let key = cacheKey(url)
-        if let hit = cache[key], Date().timeIntervalSince(hit.fetchedAt) < ttl {
-            return (hit, true)
+        var previous = cache[key]
+        if previous == nil, canPersist(url) { previous = await diskCache?.load(key) }
+        if let previous, previous.cacheable,
+           Date() < min(previous.expiresAt, previous.document.http.validatedAt.addingTimeInterval(options.cacheLifetime)) {
+            remember(previous, key: key)
+            return (previous, true)
         }
-
+        let waiter = UUID()
+        let flightID: UUID
         let task: Task<Page, Error>
-        if let existing = inflight[key] {
-            task = existing
+        if var flight = inflight[key] {
+            flight.waiters.insert(waiter); inflight[key] = flight
+            flightID = flight.id; task = flight.task
         } else {
-            task = Task { try await self.fetchAndExtract(url: url) }
-            inflight[key] = task
+            flightID = UUID()
+            let prior = previous
+            task = Task { try await self.fetchAndExtract(url: url, previous: prior) }
+            inflight[key] = Flight(id: flightID, task: task, waiters: [waiter])
         }
-
-        // Only clear our own entry — a joiner resuming late must not evict a
-        // newer in-flight task for the same URL.
-        defer { if inflight[key] == task { inflight[key] = nil } }
-        let page = try await task.value
-        store(page, key: key)
-        return (page, false)
+        do {
+            let page = try await researchDeadline(options.operationTimeout) { try await task.value }
+            try Task.checkCancellation()
+            // A cancelled older flight cannot overwrite a newer fetch's cache.
+            if inflight[key]?.id == flightID {
+                if cache[key]?.document.http.validatedAt != page.document.http.validatedAt {
+                    if page.cacheable {
+                        remember(page, key: key)
+                        if canPersist(url) { await diskCache?.store(page, key: key) }
+                    } else { cache[key] = nil; await diskCache?.remove(key) }
+                }
+            }
+            finishWaiter(waiter, key: key, flightID: flightID)
+            return (page, page.wasRevalidated)
+        } catch {
+            finishWaiter(waiter, key: key, flightID: flightID)
+            throw error
+        }
     }
-
-    /// Best-effort background warm-up of likely next fetches (top search
-    /// results). Bounded, deduplicated against cache and in-flight work, and
-    /// charged to no budget; failures are silently dropped.
+    private func finishWaiter(_ waiter: UUID, key: String, flightID: UUID) {
+        guard var flight = inflight[key], flight.id == flightID else { return }
+        flight.waiters.remove(waiter)
+        if flight.waiters.isEmpty { flight.task.cancel(); inflight[key] = nil }
+        else { inflight[key] = flight }
+    }
+    func clearCache() async { cache.removeAll(); await diskCache?.clear() }
+    func cacheDiagnostics() async -> [String] { await diskCache?.diagnostics ?? [] }
     func prefetch(_ urls: [URL]) {
-        for url in urls.prefix(3) {
-            let key = cacheKey(url)
-            guard cache[key] == nil, inflight[key] == nil, Self.isFetchable(url) else { continue }
+        for url in urls.prefix(3) where Self.isFetchable(url) {
+            guard cache[cacheKey(url)] == nil, inflight[cacheKey(url)] == nil else { continue }
             Task { _ = try? await self.page(for: url) }
         }
     }
-
-    /// Google News article links are JS interstitials — not fetchable.
     static func isFetchable(_ url: URL) -> Bool {
-        !(url.host?.hasSuffix("news.google.com") ?? false)
+        let host = url.host?.lowercased() ?? ""
+        return !(host == "news.google.com" || host.hasSuffix(".news.google.com"))
     }
-
     private func cacheKey(_ url: URL) -> String {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.fragment = nil
-        return components?.url?.absoluteString ?? url.absoluteString
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false); components?.fragment = nil
+        let provider = VideoPageRecovery.videoID(for: url) != nil && transcriptProvider != nil
+            ? "|transcript:" + (transcriptProvider?.cacheIdentifier ?? "memory-only") : ""
+        return options.extractionIdentity + provider + "|" + (components?.url?.absoluteString ?? url.absoluteString)
     }
-
-    private func store(_ page: Page, key: String) {
+    private func canPersist(_ url: URL) -> Bool {
+        !(VideoPageRecovery.videoID(for: url) != nil && transcriptProvider != nil && transcriptProvider?.cacheIdentifier == nil)
+    }
+    private func remember(_ page: Page, key: String) {
+        cache[key] = nil
+        guard options.maximumMemoryCacheEntries > 0, page.memoryCost <= options.maximumMemoryCacheBytes else { return }
         cache[key] = page
-        if cache.count > maxCachedPages {
-            let oldest = cache.min { $0.value.fetchedAt < $1.value.fetchedAt }
-            if let oldest { cache.removeValue(forKey: oldest.key) }
+        while cache.count > options.maximumMemoryCacheEntries || cache.values.reduce(0, { $0 + $1.memoryCost }) > options.maximumMemoryCacheBytes,
+              let oldest = cache.min(by: { $0.value.document.http.validatedAt < $1.value.document.http.validatedAt }) {
+            cache[oldest.key] = nil
         }
     }
 
     // MARK: - Fetching + extraction (runs off the actor)
 
-    private nonisolated func fetchAndExtract(url: URL) async throws -> Page {
+    private nonisolated func fetchAndExtract(url: URL, previous: Page?) async throws -> Page {
+        try Task.checkCancellation()
         guard Self.isFetchable(url) else { throw PageError.newsIndexLink }
-
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw URLError(.unsupportedURL) }
         var transcriptWarning: String?
         if let transcriptProvider, let videoID = VideoPageRecovery.videoID(for: url) {
             do {
-                try Task.checkCancellation()
-                if let transcript = try await transcriptProvider.transcript(for: videoID) {
+                let transcript = try await researchDeadline(options.requestTimeout) {
+                    try await self.requestLimiter.run(host: "www.youtube.com") { try await transcriptProvider.transcript(for: videoID) }
+                }
+                if let transcript {
                     try Task.checkCancellation()
                     let canonical = URL(string: "https://www.youtube.com/watch?v=" + videoID)!
-                    let document = try transcript.document(for: videoID, url: canonical)
-                    return Page(url: url, finalURL: canonical,
-                                text: Self.boundedText(document.rendered(url: canonical)), fetchedAt: Date())
+                    return makePage(extracted: try transcript.document(for: videoID, url: canonical),
+                                    requestedURL: url, finalURL: canonical, response: nil)
                 }
                 transcriptWarning = "No transcript was available from the configured provider; falling back to page content."
             } catch is CancellationError { throw CancellationError() }
-            catch {
-                transcriptWarning = "Transcript retrieval failed: \(error.localizedDescription.prefix(300)) Falling back to page content."
-            }
+            catch { transcriptWarning = "Transcript retrieval failed: \(error.localizedDescription.prefix(300)) Falling back to page content." }
         }
-        var request = URLRequest(url: url, timeoutInterval: 12)
+        var request = URLRequest(url: url, timeoutInterval: options.requestTimeout)
         request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-
+        if let etag = previous?.document.http.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        else if let modified = previous?.document.http.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
         let (data, response) = try await transport.data(for: request)
+        try Task.checkCancellation()
         let http = response as? HTTPURLResponse
-        if let status = http?.statusCode, !(200..<300 ~= status) {
-            throw PageError.httpStatus(status)
+        if http?.statusCode == 304 {
+            guard var previous else { throw ResearchError.invalidNotModifiedResponse }
+            previous.document.http = .from(http, at: Date(), previous: previous.document.http)
+            previous.expiresAt = previous.document.http.expires(lifetime: options.cacheLifetime)
+            previous.cacheable = previous.document.http.mayStore
+            previous.wasRevalidated = true
+            return previous
         }
-
+        if let status = http?.statusCode, !(200..<300 ~= status) { throw PageError.httpStatus(status) }
         var finalURL = response.url ?? url
         let mimeType = (response.mimeType ?? "").lowercased()
-        let text: String
+        var extracted: ExtractedDocument
         var structured: StructuredPayload?
-        var fallbackBytesTruncated = false
-
-        // PDFs are often served as octet-stream; the magic bytes are the
-        // reliable signal.
+        var frontMatter = true
+        var truncated = false
+        var validatorsAreValid = true
+        var mayStore = true
+        var compositeExpiry: Date?
         if mimeType.contains("pdf") || data.prefix(5) == Data("%PDF-".utf8) {
-            text = try Self.extractPDF(data: data, url: finalURL)
-        } else if FeedParser.looksLikeFeed(contentType: mimeType, data: data),
-                  let feed = try? FeedParser.parse(data: data) {
-            // A feed is not an article; report it as itself (link list) rather
-            // than routing it into article extraction.
-            text = Self.renderFeed(feed, url: finalURL)
+            extracted = try Self.extractPDF(data: data, url: finalURL)
+        } else if FeedParser.looksLikeFeed(contentType: mimeType, data: data), let feed = try? FeedParser.parse(data: data) {
+            extracted = Self.feedDocument(feed, url: finalURL)
         } else if let kind = RMATPResourceKind.detect(mimeType: mimeType, url: finalURL, sniff: data) {
-            // Structured: hand the bytes to RMATP and keep a short text form
-            // only as a fallback for callers that don't speak the protocol.
             structured = StructuredPayload(kind: kind, data: data)
-            fallbackBytesTruncated = data.count > Self.maxTextLength * 4
-            text = String(decoding: data.prefix(Self.maxTextLength * 4), as: UTF8.self)
+            truncated = data.count > options.maximumDocumentCharacters * 4
+            extracted = ExtractedDocument(kind: kind.rawValue, extractor: "structured/" + kind.rawValue,
+                body: String(decoding: data.prefix(options.maximumDocumentCharacters * 4), as: UTF8.self))
+            frontMatter = false
         } else if mimeType.isEmpty || mimeType.contains("html") || mimeType.contains("xml") {
-            // Charset-aware decode (header charset → meta sniff → fallbacks)
-            // instead of assuming UTF-8; mojibake poisons everything after.
-            let contentTypeHeader = http?.value(forHTTPHeaderField: "Content-Type")
-            let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes), contentTypeHeader: contentTypeHeader)
+            let html = HttpClient.decodeBody(data.prefix(options.maximumHTMLBytes), contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
             if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
-            var extracted = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
-            if let transcriptWarning { extracted.document.warnings.append(transcriptWarning) }
-            if data.count > Self.maxHTMLBytes {
-                extracted.document.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+            let result = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
+            extracted = result.document; finalURL = result.url; mayStore = result.mayStore; compositeExpiry = result.expiresAt
+            if let transcriptWarning { extracted.warnings.append(transcriptWarning) }
+            if data.count > options.maximumHTMLBytes {
+                extracted.warnings.append("HTML source exceeded the \(options.maximumHTMLBytes)-byte extraction limit; later content may be missing.")
             }
-            text = extracted.document.rendered(url: extracted.url)
-            finalURL = extracted.url
+            validatorsAreValid = finalURL == response.url && !extracted.extractor.hasPrefix("payload/docc") &&
+                !extracted.extractor.contains("+amp") && !extracted.extractor.contains("+jsdom")
         } else if mimeType.hasPrefix("text/") {
-            text = HttpClient.decodeBody(data, contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
-        } else {
-            throw PageError.unsupportedContentType(mimeType)
-        }
-
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw PageError.emptyContent }
-
-        return Page(
-            url: url,
-            finalURL: finalURL,
-            text: Self.boundedText(trimmed, byteTruncated: fallbackBytesTruncated),
-            fetchedAt: Date(),
-            structured: structured
-        )
+            extracted = ExtractedDocument(kind: "text", extractor: "plain-text",
+                body: HttpClient.decodeBody(data, contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type")))
+            frontMatter = false
+        } else { throw PageError.unsupportedContentType(mimeType) }
+        try Task.checkCancellation()
+        guard !extracted.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PageError.emptyContent }
+        return makePage(extracted: extracted, requestedURL: url, finalURL: finalURL, response: http,
+                        structured: structured, frontMatter: frontMatter, byteTruncated: truncated, validatorsAreValid: validatorsAreValid, mayStore: mayStore, compositeExpiry: compositeExpiry)
     }
 
-    private static func boundedText(_ text: String, byteTruncated: Bool = false) -> String {
-        guard byteTruncated || text.count > maxTextLength else { return text }
-        let notice = "\n\n[Content truncated at the \(maxTextLength)-character extraction limit. Later content is not available in this cached document.]"
-        return String(text.prefix(maxTextLength - notice.count)) + notice
+    private nonisolated func makePage(extracted input: ExtractedDocument, requestedURL: URL, finalURL: URL,
+        response: HTTPURLResponse?, structured: StructuredPayload? = nil, frontMatter: Bool = true,
+        byteTruncated: Bool = false, validatorsAreValid: Bool = true, mayStore: Bool = true, compositeExpiry: Date? = nil) -> Page {
+        var extracted = input
+        extracted.body = extracted.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let limit = options.maximumDocumentCharacters
+        let original = frontMatter ? extracted.rendered(url: finalURL) : extracted.body
+        if byteTruncated || original.count > limit {
+            let warning = "Content truncated at the \(limit)-character extraction limit. Later content is not available in this cached document."
+            extracted.warnings.append(warning)
+            let notice = "\n\n[" + warning + "]"
+            var empty = extracted; empty.body = ""
+            let overhead = frontMatter ? empty.rendered(url: finalURL).count : 0
+            let prefix = String(extracted.body.prefix(max(0, limit - overhead - notice.count)))
+            let boundary = prefix.utf16.count
+            extracted.citationSpans = extracted.citationSpans.compactMap { span in
+                guard span.range.lowerBound < boundary else { return nil }
+                var span = span; span.range = .init(lowerBound: span.range.lowerBound, upperBound: min(boundary, span.range.upperBound)); return span
+            }
+            extracted.body = prefix + notice
+            extracted.evidenceUTF16Limit = boundary
+        }
+        let date = Date()
+        var metadata = ResearchHTTPMetadata.from(response, at: date)
+        if !validatorsAreValid { metadata.etag = nil; metadata.lastModified = nil }
+        if !mayStore || response?.value(forHTTPHeaderField: "Vary")?.trimmingCharacters(in: .whitespaces) == "*" {
+            metadata.cacheControl = "no-store"
+        }
+        let document = ResearchDocument(extracted: extracted, requestedURL: requestedURL, url: finalURL, fetchedAt: date, http: metadata)
+        let text = frontMatter ? extracted.rendered(url: finalURL) : extracted.body
+        return Page(url: requestedURL, finalURL: finalURL, text: String(text.prefix(limit)), fetchedAt: date,
+                    document: document, expiresAt: min(metadata.expires(lifetime: options.cacheLifetime,
+                        age: Double(response?.value(forHTTPHeaderField: "Age") ?? "") ?? 0), compositeExpiry ?? .distantFuture),
+                    cacheable: metadata.mayStore, structured: structured)
     }
 
     /// HTML extraction pipeline: FiveFilters → payload recovery → Defuddle,
     /// with a one-shot AMP-alternate retry when the whole chain comes back
     /// thin, and the JS-shell warning as the last resort.
-    private nonisolated func extractHTMLPipeline(html: String, url: URL, allowAlternate: Bool) async -> (document: ExtractedDocument, url: URL) {
+    private nonisolated func extractHTMLPipeline(html: String, url: URL, allowAlternate: Bool) async -> (document: ExtractedDocument, url: URL, mayStore: Bool, expiresAt: Date?) {
         if let dataURL = DocCRecovery.dataURL(html: html, pageURL: url) {
-            var request = URLRequest(url: dataURL, timeoutInterval: 12)
+            var request = URLRequest(url: dataURL, timeoutInterval: options.requestTimeout)
             request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
-            if let (data, response) = try? await transport.data(for: request), data.count <= Self.maxHTMLBytes,
+            if let (data, response) = try? await transport.data(for: request), data.count <= options.maximumHTMLBytes,
                let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
                let document = DocCRecovery.document(data: data, pageURL: url) {
-                return (document, url)
+                let metadata = ResearchHTTPMetadata.from(http, at: Date())
+                return (document, url, metadata.mayStore, metadata.expires(lifetime: options.cacheLifetime, age: Double(http.value(forHTTPHeaderField: "Age") ?? "") ?? 0))
             }
         }
         var document = Self.extractHTMLDocument(html: html, url: url)
-        if document.kind == "video" { return (document, url) }
+        if document.kind == "video" { return (document, url, true, nil) }
 
         // Surface a declared feed alternate: on index/listing pages it is the
         // better next fetch, and it costs one front-matter line.
@@ -266,9 +300,11 @@ actor PageReader {
             if let target = Self.redirectTargetURL(inHTML: html, baseURL: url),
                let alternate = try? await fetchAlternateHTML(target) {
                 var redirected = await extractHTMLPipeline(html: alternate.html, url: alternate.url, allowAlternate: false)
+                redirected.mayStore = redirected.mayStore && alternate.mayStore
+                redirected.expiresAt = min(redirected.expiresAt ?? .distantFuture, alternate.expiresAt)
                 redirected.document.warnings.append("Followed the page's redirect stub to \(alternate.url.absoluteString).")
                 if alternate.truncated {
-                    redirected.document.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+                    redirected.document.warnings.append("HTML source exceeded the \(options.maximumHTMLBytes)-byte extraction limit; later content may be missing.")
                 }
                 // Keep the destination even when it is another app shell, so
                 // callers don't mistake the original redirect for the document.
@@ -283,11 +319,11 @@ actor PageReader {
                 var ampDocument = Self.extractHTMLDocument(html: alternate.html, url: alternate.url)
                 if !ampDocument.isThin {
                     if alternate.truncated {
-                        ampDocument.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+                        ampDocument.warnings.append("HTML source exceeded the \(options.maximumHTMLBytes)-byte extraction limit; later content may be missing.")
                     }
                     ampDocument.extractor += "+amp"
                     ampDocument.warnings.append("Content recovered via the page's AMP alternate.")
-                    return (ampDocument, url)
+                    return (ampDocument, alternate.url, alternate.mayStore, alternate.expiresAt)
                 }
             }
         }
@@ -303,7 +339,8 @@ actor PageReader {
         let worthRunning = document.isThin || (staticLength < 600 && Self.hasContentGeneratingScripts(html))
         var jsScriptsRun: Int? = nil // nil = the tier never ran; ≥0 = it ran and this many scripts executed
         if worthRunning, executesJavaScript, allowAlternate {
-            let render = await JSRenderer.render(html: html, url: url, transport: transport, limits: jsLimits)
+            let cachePolicy = ResearchCachePolicy(lifetime: options.cacheLifetime)
+            let render = await JSRenderer.render(html: html, url: url, transport: CachePolicyTransport(wrapped: transport, policy: cachePolicy), limits: jsLimits)
             jsScriptsRun = render.scriptsRun
             if render.scriptsRun > 0 {
                 var rendered = Self.extractHTMLDocument(html: render.html, url: url)
@@ -321,7 +358,7 @@ actor PageReader {
                     if let feed = FeedParser.discoverFeedURL(inHTML: html, baseURL: url) {
                         rendered.feedURL = feed.absoluteString
                     }
-                    return (rendered, url)
+                    return (rendered, url, await cachePolicy.mayStore, await cachePolicy.expiresAt)
                 }
             }
         }
@@ -338,11 +375,28 @@ actor PageReader {
             // Kept inline too so the model sees it even when skimming.
             document.body += "\n\n[\(warning) Try a different result for this content.]"
         }
-        return (document, url)
+        return (document, url, true, nil)
     }
 
     /// One pass of the extractor chain over already-decoded HTML.
     static func extractHTMLDocument(html: String, url: URL) -> ExtractedDocument {
+        var document = extractUnindexedHTMLDocument(html: html, url: url)
+        if let parsed = try? SwiftSoup.parse(html, url.absoluteString), let headings = try? parsed.select("h1, h2, h3, h4, h5, h6") {
+            document.mergeMetadata(title: try? parsed.title(),
+                author: try? parsed.select("meta[name=author], meta[property=article:author]").first()?.attr("content"),
+                published: try? parsed.select("meta[property=article:published_time], meta[name=date]").first()?.attr("content"),
+                description: try? parsed.select("meta[name=description], meta[property=og:description]").first()?.attr("content"))
+            document.headingAnchors = headings.compactMap { heading in
+                guard let title = try? heading.text() else { return nil }
+                let own = (try? heading.attr("id")) ?? ""
+                let parent = (try? heading.parent()?.attr("id")) ?? ""
+                let fragment = own.isEmpty ? parent : own
+                return fragment.isEmpty ? nil : ExtractedHeadingAnchor(title: title, fragment: fragment)
+            }
+        }
+        return document
+    }
+    private static func extractUnindexedHTMLDocument(html: String, url: URL) -> ExtractedDocument {
         if let video = VideoPageRecovery.extract(html: html, url: url) { return video }
         // 0. Pages a dedicated Defuddle site extractor claims (GitHub
         //    issues/PRs, Reddit, Mastodon) — purpose-built beats generic.
@@ -512,8 +566,8 @@ actor PageReader {
         return resolved
     }
 
-    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> (html: String, url: URL, truncated: Bool) {
-        var request = URLRequest(url: url, timeoutInterval: 12)
+    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> (html: String, url: URL, truncated: Bool, mayStore: Bool, expiresAt: Date) {
+        var request = URLRequest(url: url, timeoutInterval: options.requestTimeout)
         request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         let (data, response) = try await transport.data(for: request)
@@ -521,10 +575,12 @@ actor PageReader {
         if let status = http?.statusCode, !(200..<300 ~= status) {
             throw PageError.httpStatus(status)
         }
-        let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes),
+        let html = HttpClient.decodeBody(data.prefix(options.maximumHTMLBytes),
                                          contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
         if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
-        return (html, response.url ?? url, data.count > Self.maxHTMLBytes)
+        let metadata = ResearchHTTPMetadata.from(http, at: Date())
+        return (html, response.url ?? url, data.count > options.maximumHTMLBytes, metadata.mayStore,
+                metadata.expires(lifetime: options.cacheLifetime, age: Double(http?.value(forHTTPHeaderField: "Age") ?? "") ?? 0))
     }
 
     /// A successful HTTP response can still be an interstitial. Match known
@@ -542,7 +598,8 @@ actor PageReader {
 
     /// Render a feed as a link-list document (spec §8.2: report non-prose
     /// responses as themselves).
-    static func renderFeed(_ feed: ParsedFeed, url: URL) -> String {
+    static func renderFeed(_ feed: ParsedFeed, url: URL) -> String { feedDocument(feed, url: url).rendered(url: url) }
+    private static func feedDocument(_ feed: ParsedFeed, url: URL) -> ExtractedDocument {
         var document = ExtractedDocument(
             title: feed.title,
             description: feed.descriptionText,
@@ -574,14 +631,25 @@ actor PageReader {
             }
         }
         document.body = lines.joined(separator: "\n")
-        return document.rendered(url: url)
+        return document
     }
 
-    private static func extractPDF(data: Data, url: URL) throws -> String {
-        guard let pdf = PDFDocument(data: data), let content = pdf.string else {
+    private static func extractPDF(data: Data, url: URL) throws -> ExtractedDocument {
+        guard let pdf = PDFDocument(data: data) else {
             throw PageError.emptyContent
         }
 
+        var content = "", spans: [ExtractedCitationSpan] = []
+        var offset = 0
+        for index in 0..<pdf.pageCount {
+            let text = (pdf.page(at: index)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            if !content.isEmpty { content += "\n\n"; offset += 2 }
+            content += text
+            spans.append(ExtractedCitationSpan(range: .init(lowerBound: offset, upperBound: offset + text.utf16.count), pageNumber: index + 1))
+            offset += text.utf16.count
+        }
+        guard !content.isEmpty else { throw PageError.emptyContent }
         let attributes = pdf.documentAttributes
         var document = ExtractedDocument(
             title: attributes?[PDFDocumentAttribute.titleAttribute] as? String,
@@ -595,7 +663,8 @@ actor PageReader {
         if pdf.pageCount > 0 {
             document.warnings.append("PDF text in reading order across \(pdf.pageCount) pages; layout not reconstructed.")
         }
-        return document.rendered(url: url)
+        document.citationSpans = spans
+        return document
     }
 
     private static func firstNonBlank(_ values: String?...) -> String? {

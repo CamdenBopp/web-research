@@ -17,7 +17,7 @@ The package is tested on macOS. iOS and visionOS are declared deployment targets
 Add this dependency to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.1.3")
+.package(url: "https://github.com/CamdenBopp/web-research.git", from: "0.2.0")
 ```
 
 Then add the library to your target:
@@ -25,6 +25,28 @@ Then add the library to your target:
 ```swift
 .product(name: "WebResearch", package: "web-research")
 ```
+
+## Research sessions
+
+```swift
+import WebResearch
+
+let research = ResearchSession()
+let report = try await research.research(
+    "Swift concurrency", engines: [.web, .wikipedia, .github], maximumSources: 3
+)
+for source in report.sources {
+    if let document = source.document {
+        print(document.title ?? document.url.absoluteString)
+        print(document.body)
+        print(document.citations.first?.sourceURL as Any)
+    }
+}
+```
+
+`ResearchSession` merges multi-engine search results, fetches selected pages concurrently, and preserves per-source failures. Typed documents include metadata, warnings, stable content IDs, and exact citations with heading paths, PDF pages, or transcript timestamps. `ResearchOptions` controls deadlines, byte/document limits, concurrency, and optional persistent extracted-document caching with HTTP revalidation.
+
+See the [API and cache guide](Documentation/ResearchSession.md) for options, quotation ranges, cancellation, and compatibility. Existing search/fetch entry points remain available.
 
 ## Search and read
 

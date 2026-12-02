@@ -619,8 +619,8 @@ public final class OllamaWebSearchService: @unchecked Sendable {
             // Pre-network rejections don't consume the fetch budget.
             let isFree: Bool
             switch error {
-            case .newsIndexLink, .unsupportedContentType: isFree = true
-            case .httpStatus, .emptyContent, .accessChallenge: isFree = false
+            case .newsIndexLink, .unsupportedContentType, .invalidOptions, .emptyQuery, .noSearchEngines: isFree = true
+            case .httpStatus, .emptyContent, .accessChallenge, .deadlineExceeded, .downloadLimitExceeded, .invalidNotModifiedResponse: isFree = false
             }
             return ToolOutcome(
                 content: "Failed to fetch \(url.absoluteString): \(error.localizedDescription)",

@@ -233,9 +233,9 @@ extension SearchEngine {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(accept, forHTTPHeaderField: "Accept")
         request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-        request.timeoutInterval = requestTimeout + 1
+        request.timeoutInterval = min(requestTimeout + 1, ResearchRequestContext.timeout)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await URLSessionTransport(session: session).data(for: request, maximumBytes: ResearchRequestContext.maximumBytes)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard 200..<300 ~= http.statusCode else {
             let retry = http.value(forHTTPHeaderField: "Retry-After").map { "; Retry-After: \($0)" } ?? ""

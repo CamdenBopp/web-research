@@ -312,7 +312,7 @@ public actor RMATPRuntime {
 
 // MARK: - Resource decoding
 
-public enum RMATPResourceKind: String, Sendable, CaseIterable {
+public enum RMATPResourceKind: String, Sendable, CaseIterable, Codable {
     case json
     case csv
     case tsv

@@ -29,6 +29,10 @@ struct ExtractedDocument: Sendable {
     /// Markdown body, no front matter.
     var body: String
 
+    var headingAnchors: [ExtractedHeadingAnchor] = []
+    var citationSpans: [ExtractedCitationSpan] = []
+    var evidenceUTF16Limit: Int?
+
     /// Body too small to plausibly be the document — the trigger for the
     /// AMP retry and the JS-shell warning.
     var isThin: Bool {

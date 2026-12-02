@@ -22,6 +22,8 @@ public struct URLSessionTransport: HTTPTransport {
 
     let session: URLSession
 
+    public init(session: URLSession) { self.session = session }
+
     public init() {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 12

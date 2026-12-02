@@ -6,7 +6,11 @@ import Foundation
 /// Return nil when no transcript is available; throw on retrieval failures.
 public protocol YouTubeTranscriptProvider: Sendable {
     func transcript(for videoID: String) async throws -> YouTubeTranscript?
+    /// Stable provider/language/configuration identity for optional disk caching.
+    /// Nil keeps transcript documents in memory only.
+    var cacheIdentifier: String? { get }
 }
+public extension YouTubeTranscriptProvider { var cacheIdentifier: String? { nil } }
 
 public struct YouTubeTranscript: Sendable, Codable, Equatable {
     public struct Segment: Sendable, Codable, Equatable {
@@ -63,6 +67,8 @@ public struct YouTubeTranscript: Sendable, Codable, Equatable {
         guard !usable.isEmpty else { throw ValidationError.noSegments }
         var lines = ["## Transcript"]
         if let languageCode, !languageCode.isEmpty { lines.append("Language: " + languageCode) }
+        var spans: [ExtractedCitationSpan] = []
+        var offset = lines.joined(separator: "\n\n").utf16.count
         for (_, segment) in usable {
             let seconds = Int(segment.startTime)
             let stamp = seconds >= 3600 ? String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
@@ -71,11 +77,16 @@ public struct YouTubeTranscript: Sendable, Codable, Equatable {
             var items = components?.queryItems?.filter { $0.name != "t" } ?? []
             items.append(URLQueryItem(name: "t", value: "\(seconds)s"))
             components?.queryItems = items
-            lines.append("[\(stamp)](\(components?.url?.absoluteString ?? url.absoluteString)) " + segment.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let line = "[\(stamp)](\(components?.url?.absoluteString ?? url.absoluteString)) " + segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            offset += 2
+            spans.append(ExtractedCitationSpan(range: .init(lowerBound: offset, upperBound: offset + line.utf16.count),
+                startTime: segment.startTime, endTime: segment.startTime + segment.duration))
+            lines.append(line); offset += line.utf16.count
         }
         var document = ExtractedDocument(title: title ?? "YouTube transcript", author: author,
                                          kind: "transcript", extractor: "transcript/" + source,
                                          body: lines.joined(separator: "\n\n"))
+        document.citationSpans = spans
         document.warnings.append("Captions represent spoken text; visual content has not been extracted.")
         if isAutomaticallyGenerated { document.warnings.append("These captions were automatically generated and may contain recognition errors.") }
         if isTranslated { document.warnings.append("These captions are a translated track.") }
