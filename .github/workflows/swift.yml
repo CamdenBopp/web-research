@@ -9,5 +9,9 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify YouTubeKit stays optional
+        run: |
+          swift package show-dependencies --format json > /tmp/core-dependencies.json
+          python3 -c 'import json; graph=json.load(open("/tmp/core-dependencies.json")); assert "youtubekit" not in json.dumps(graph).lower()'
       - name: Test package
         run: swift test

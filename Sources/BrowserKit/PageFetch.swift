@@ -18,8 +18,9 @@ public enum PageFetch {
         public var wasCached: Bool
     }
 
-    public static func fetch(_ url: URL) async throws -> Result {
-        let (page, cached) = try await PageReader.shared.page(for: url)
+    public static func fetch(_ url: URL, transcriptProvider: (any YouTubeTranscriptProvider)? = nil) async throws -> Result {
+        let reader = transcriptProvider == nil ? PageReader.shared : PageReader(transcriptProvider: transcriptProvider)
+        let (page, cached) = try await reader.page(for: url)
         return Result(text: page.text, finalURL: page.finalURL, wasCached: cached)
     }
 }
@@ -29,8 +30,8 @@ public enum PageFetch {
 public final class PageSession: Sendable {
     private let reader: PageReader
 
-    public init(transport: any HTTPTransport) {
-        reader = PageReader(transport: transport)
+    public init(transport: any HTTPTransport = URLSessionTransport.shared, transcriptProvider: (any YouTubeTranscriptProvider)? = nil) {
+        reader = PageReader(transport: transport, transcriptProvider: transcriptProvider)
     }
 
     public convenience init(cassetteDirectory: URL, mode: CassetteMode) {

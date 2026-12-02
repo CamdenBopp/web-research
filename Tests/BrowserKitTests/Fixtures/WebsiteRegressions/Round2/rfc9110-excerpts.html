@@ -1,0 +1,214 @@
+<html><head><title>RFC 9110: HTTP Semantics</title><meta name="generator" content="xml2rfc 3.12.10"></head><body><section id="section-9.3.1">
+          <h4 id="name-get">
+<a href="#section-9.3.1" class="section-number selfRef">9.3.1. </a><a href="#name-get" class="section-name selfRef">GET</a>
+          </h4>
+<span id="iref-get-method-218" class="iref"></span>
+          <span id="iref-method-get-219" class="iref"></span>
+          <p id="section-9.3.1-1">
+   The GET method requests transfer of a current
+   <a href="#selected.representation" class="xref">selected representation</a> for the
+   <a href="#target.resource" class="xref">target resource</a>.
+   A successful response reflects the quality of "sameness" identified by
+   the target URI (<span><a href="https://www.rfc-editor.org/rfc/rfc3986#section-1.2.2" class="relref">Section 1.2.2</a> of [<a href="#URI" class="xref">URI</a>]</span>). Hence,
+   retrieving identifiable information via HTTP is usually performed by
+   making a GET request on an identifier associated with the potential for
+   providing that information in a <a href="#status.200" class="xref">200 (OK)</a> response.<a href="#section-9.3.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-2">
+   GET is the primary mechanism of information retrieval and the focus of
+   almost all performance optimizations. Applications that produce a URI for
+   each important resource can benefit from those optimizations while enabling
+   their reuse by other applications, creating a network effect that promotes
+   further expansion of the Web.<a href="#section-9.3.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-3">
+   It is tempting to think of resource identifiers as remote file system
+   pathnames and of representations as being a copy of the contents of such
+   files. In fact, that is how many resources are implemented (see
+   <a href="#attack.pathname" class="xref">Section 17.3</a> for related security considerations).
+   However, there are no such limitations in practice.<a href="#section-9.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-4">
+   The HTTP interface for
+   a resource is just as likely to be implemented as a tree of content
+   objects, a programmatic view on various database records, or a gateway to
+   other information systems. Even when the URI mapping mechanism is tied to a
+   file system, an origin server might be configured to execute the files with
+   the request as input and send the output as the representation rather than
+   transfer the files directly. Regardless, only the origin server needs to
+   know how each resource identifier corresponds to an implementation
+   and how that implementation manages to select and send a current
+   representation of the target resource.<a href="#section-9.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-5">
+   A client can alter the semantics of GET to be a "range request", requesting
+   transfer of only some part(s) of the selected representation, by sending a
+   <a href="#field.range" class="xref">Range</a> header field in the request (<a href="#field.range" class="xref">Section 14.2</a>).<a href="#section-9.3.1-5" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-6">
+   Although request message framing is independent of the method used,
+   content received in a GET request has no generally defined semantics,
+   cannot alter the meaning or target of the request, and might lead some
+   implementations to reject the request and close the connection because of
+   its potential as a request smuggling attack
+   (<span><a href="https://www.rfc-editor.org/rfc/rfc9112#section-11.2" class="relref">Section 11.2</a> of [<a href="#HTTP11" class="xref">HTTP/1.1</a>]</span>).
+   A client <span class="bcp14">SHOULD NOT</span> generate content in a GET request unless it is
+   made directly to an origin server that has previously indicated,
+   in or out of band, that such a request has a purpose and will be adequately
+   supported. An origin server <span class="bcp14">SHOULD NOT</span> rely on private agreements to
+   receive content, since participants in HTTP communication are often
+   unaware of intermediaries along the request chain.<a href="#section-9.3.1-6" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-7">
+   The response to a GET request is cacheable; a cache <span class="bcp14">MAY</span> use it to satisfy
+   subsequent GET and HEAD requests unless otherwise indicated by the
+   Cache-Control header field (<span><a href="https://www.rfc-editor.org/rfc/rfc9111#section-5.2" class="relref">Section 5.2</a> of [<a href="#CACHING" class="xref">CACHING</a>]</span>).<a href="#section-9.3.1-7" class="pilcrow">¶</a></p>
+<p id="section-9.3.1-8">
+   When information retrieval is performed with a mechanism that constructs a
+   target URI from user-provided information, such as the query fields of a
+   form using GET, potentially sensitive data might be provided that would not
+   be appropriate for disclosure within a URI
+   (see <a href="#sensitive.information.in.uris" class="xref">Section 17.9</a>). In some cases, the
+   data can be filtered or transformed such that it would not reveal such
+   information. In others, particularly when there is no benefit from caching
+   a response, using the POST method (<a href="#POST" class="xref">Section 9.3.3</a>) instead of GET
+   can transmit such information in the request content rather than within
+   the target URI.<a href="#section-9.3.1-8" class="pilcrow">¶</a></p>
+</section><section id="section-15.5.1">
+          <h4 id="name-400-bad-request">
+<a href="#section-15.5.1" class="section-number selfRef">15.5.1. </a><a href="#name-400-bad-request" class="section-name selfRef">400 Bad Request</a>
+          </h4>
+<span id="iref-400-bad-request-status-code" class="iref"></span>
+          <p id="section-15.5.1-1">
+   The 400 (Bad Request) status code indicates that the server
+   cannot or will not process the request due to something that is perceived
+   to be a client error (e.g., malformed request syntax, invalid request
+   message framing, or deceptive request routing).<a href="#section-15.5.1-1" class="pilcrow">¶</a></p>
+</section><section id="appendix-C">
+      <h2 id="name-acknowledgements">
+<a href="#name-acknowledgements" class="section-name selfRef">Acknowledgements</a>
+      </h2>
+<p id="appendix-C-1">
+   Aside from the current editors, the following individuals deserve special
+   recognition for their contributions to early aspects of HTTP and its
+   core specifications:
+   <span class="contact-name">Marc Andreessen</span>, <span class="contact-name">Tim Berners-Lee</span>, <span class="contact-name">Robert Cailliau</span>, <span class="contact-name">Daniel W. Connolly</span>,
+   <span class="contact-name">Bob Denny</span>, <span class="contact-name">John Franks</span>, <span class="contact-name">Jim Gettys</span>,
+   <span class="contact-name">Jean-François Groff</span>,
+   <span class="contact-name">Phillip M. Hallam-Baker</span>,
+   <span class="contact-name">Koen Holtman</span>, <span class="contact-name">Jeffery L. Hostetler</span>, <span class="contact-name">Shel Kaphan</span>,
+   <span class="contact-name">Dave Kristol</span>, <span class="contact-name">Yves Lafon</span>, <span class="contact-name">Scott D. Lawrence</span>,
+   <span class="contact-name">Paul J. Leach</span>, <span class="contact-name">Håkon W. Lie</span>,
+   <span class="contact-name">Ari Luotonen</span>, <span class="contact-name">Larry Masinter</span>, <span class="contact-name">Rob McCool</span>,
+   <span class="contact-name">Jeffrey C. Mogul</span>, <span class="contact-name">Lou Montulli</span>,
+   <span class="contact-name">David Morris</span>, <span class="contact-name">Henrik Frystyk Nielsen</span>, <span class="contact-name">Dave Raggett</span>, <span class="contact-name">Eric Rescorla</span>,
+   <span class="contact-name">Tony Sanders</span>, <span class="contact-name">Lawrence C. Stewart</span>,
+   <span class="contact-name">Marc VanHeyningen</span>, and <span class="contact-name">Steve Zilles</span>.<a href="#appendix-C-1" class="pilcrow">¶</a></p>
+<p id="appendix-C-2">
+   This document builds on the many contributions
+   that went into past specifications of HTTP, including
+   <span>[<a href="#HTTP10" class="xref">HTTP/1.0</a>]</span>,
+   <span>[<a href="#RFC2068" class="xref">RFC2068</a>]</span>,
+   <span>[<a href="#RFC2145" class="xref">RFC2145</a>]</span>,
+   <span>[<a href="#RFC2616" class="xref">RFC2616</a>]</span>,
+   <span>[<a href="#RFC2617" class="xref">RFC2617</a>]</span>,
+   <span>[<a href="#RFC2818" class="xref">RFC2818</a>]</span>,
+   <span>[<a href="#RFC7230" class="xref">RFC7230</a>]</span>,
+   <span>[<a href="#RFC7231" class="xref">RFC7231</a>]</span>,
+   <span>[<a href="#RFC7232" class="xref">RFC7232</a>]</span>,
+   <span>[<a href="#RFC7233" class="xref">RFC7233</a>]</span>,
+   <span>[<a href="#RFC7234" class="xref">RFC7234</a>]</span>, and
+   <span>[<a href="#RFC7235" class="xref">RFC7235</a>]</span>.
+   The acknowledgements within those documents still apply.<a href="#appendix-C-2" class="pilcrow">¶</a></p>
+<p id="appendix-C-3">
+   Since 2014, the following contributors have helped improve this
+   specification by reporting bugs, asking smart questions, drafting or
+   reviewing text, and evaluating issues:<a href="#appendix-C-3" class="pilcrow">¶</a></p>
+<p id="appendix-C-4">
+            <span class="contact-name">Alan Egerton</span>,
+   <span class="contact-name">Alex Rousskov</span>,
+   <span class="contact-name">Amichai Rothman</span>,
+   <span class="contact-name">Amos Jeffries</span>,
+   <span class="contact-name">Anders Kaseorg</span>,
+   <span class="contact-name">Andreas Gebhardt</span>,
+   <span class="contact-name">Anne van Kesteren</span>,
+   <span class="contact-name">Armin Abfalterer</span>,
+   <span class="contact-name">Aron Duby</span>,
+   <span class="contact-name">Asanka Herath</span>,
+   <span class="contact-name">Asbjørn Ulsberg</span>,
+   <span class="contact-name">Asta Olofsson</span>,
+   <span class="contact-name">Attila Gulyas</span>,
+   <span class="contact-name">Austin Wright</span>,
+   <span class="contact-name">Barry Pollard</span>,
+   <span class="contact-name">Ben Burkert</span>,
+   <span class="contact-name">Benjamin Kaduk</span>,
+   <span class="contact-name">Björn Höhrmann</span>,
+   <span class="contact-name">Brad Fitzpatrick</span>,
+   <span class="contact-name">Chris Pacejo</span>,
+   <span class="contact-name">Colin Bendell</span>,
+   <span class="contact-name">Cory Benfield</span>,
+   <span class="contact-name">Cory Nelson</span>,
+   <span class="contact-name">Daisuke Miyakawa</span>,
+   <span class="contact-name">Dale Worley</span>,
+   <span class="contact-name">Daniel Stenberg</span>,
+   <span class="contact-name">Danil Suits</span>,
+   <span class="contact-name">David Benjamin</span>,
+   <span class="contact-name">David Matson</span>,
+   <span class="contact-name">David Schinazi</span>,
+   <span class="contact-name"><span class="non-ascii">Дилян Палаузов</span> (<span class="ascii">Dilyan Palauzov</span>)</span>,
+   <span class="contact-name">Eric Anderson</span>,
+   <span class="contact-name">Eric Rescorla</span>,
+   <span class="contact-name">Éric Vyncke</span>,
+   <span class="contact-name">Erik Kline</span>,
+   <span class="contact-name">Erwin Pe</span>,
+   <span class="contact-name">Etan Kissling</span>,
+   <span class="contact-name">Evert Pot</span>,
+   <span class="contact-name">Evgeny Vrublevsky</span>,
+   <span class="contact-name">Florian Best</span>,
+   <span class="contact-name">Francesca Palombini</span>,
+   <span class="contact-name">Igor Lubashev</span>,
+   <span class="contact-name">James Callahan</span>,
+   <span class="contact-name">James Peach</span>,
+   <span class="contact-name">Jeffrey Yasskin</span>,
+   <span class="contact-name">Kalin Gyokov</span>,
+   <span class="contact-name">Kannan Goundan</span>,
+   <span class="contact-name"><span class="non-ascii">奥 一穂</span> (<span class="ascii">Kazuho Oku</span>)</span>,
+   <span class="contact-name">Ken Murchison</span>,
+   <span class="contact-name">Krzysztof Maczyński</span>,
+   <span class="contact-name">Lars Eggert</span>,
+   <span class="contact-name">Lucas Pardue</span>,
+   <span class="contact-name">Martin Duke</span>,
+   <span class="contact-name">Martin Dürst</span>,
+   <span class="contact-name">Martin Thomson</span>,
+   <span class="contact-name">Martynas Jusevičius</span>,
+   <span class="contact-name">Matt Menke</span>,
+   <span class="contact-name">Matthias Pigulla</span>,
+   <span class="contact-name">Mattias Grenfeldt</span>,
+   <span class="contact-name">Michael Osipov</span>,
+   <span class="contact-name">Mike Bishop</span>,
+   <span class="contact-name">Mike Pennisi</span>,
+   <span class="contact-name">Mike Taylor</span>,
+   <span class="contact-name">Mike West</span>,
+   <span class="contact-name">Mohit Sethi</span>,
+   <span class="contact-name">Murray Kucherawy</span>,
+   <span class="contact-name">Nathaniel J. Smith</span>,
+   <span class="contact-name">Nicholas Hurley</span>,
+   <span class="contact-name">Nikita Prokhorov</span>,
+   <span class="contact-name">Patrick McManus</span>,
+   <span class="contact-name">Piotr Sikora</span>,
+   <span class="contact-name">Poul-Henning Kamp</span>,
+   <span class="contact-name">Rick van Rein</span>,
+   <span class="contact-name">Robert Wilton</span>,
+   <span class="contact-name">Roberto Polli</span>,
+   <span class="contact-name">Roman Danyliw</span>,
+   <span class="contact-name">Samuel Williams</span>,
+   <span class="contact-name">Semyon Kholodnov</span>,
+   <span class="contact-name">Simon Pieters</span>,
+   <span class="contact-name">Simon Schüppel</span>,
+   <span class="contact-name">Stefan Eissing</span>,
+   <span class="contact-name">Taylor Hunt</span>,
+   <span class="contact-name">Todd Greer</span>,
+   <span class="contact-name">Tommy Pauly</span>,
+   <span class="contact-name">Vasiliy Faronov</span>,
+   <span class="contact-name">Vladimir Lashchev</span>,
+   <span class="contact-name">Wenbo Zhu</span>,
+   <span class="contact-name">William A. Rowe Jr.</span>,
+   <span class="contact-name">Willy Tarreau</span>,
+   <span class="contact-name">Xingwei Liu</span>,
+   <span class="contact-name">Yishuai Li</span>, and
+   <span class="contact-name">Zaheduzzaman Sarker</span>.<a href="#appendix-C-4" class="pilcrow">¶</a></p>
+</section></body></html>

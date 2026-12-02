@@ -6,6 +6,21 @@ import SwiftSoup
 /// Article scoring can select one paragraph or image caption on landing pages.
 /// Respect an explicit main region, or return headline links for a card index.
 enum SemanticPageRecovery {
+    /// ReSpec, Bikeshed, and xml2rfc already mark a complete specification.
+    /// Density-based article scoring otherwise often selects acknowledgments.
+    static func specification(html: String, url: URL) -> ExtractedDocument? {
+        guard html.range(of: "generator", options: .caseInsensitive) != nil,
+              let parsed = try? SwiftSoup.parse(html, url.absoluteString),
+              let generator = try? parsed.select("meta[name=generator]").first()?.attr("content").lowercased(),
+              ["respec", "bikeshed", "xml2rfc"].contains(where: { generator.hasPrefix($0) }),
+              let body = parsed.body() else { return nil }
+        _ = try? body.select("script, style, nav, footer, svg, iframe, form, .head, #toc, .toc, .dfn-panel, #respec-ui, a.pilcrow").remove()
+        guard let markup = try? body.html(),
+              let markdown = try? DefuddleMarkdownRenderer.render(html: markup, baseURL: url),
+              markdown.count >= 200 else { return nil }
+        return ExtractedDocument(title: try? parsed.title(), kind: "specification", extractor: "semantic/specification", body: markdown)
+    }
+
     static func recover(html: String, url: URL, currentBodyLength: Int) -> ExtractedDocument? {
         guard currentBodyLength < 1600,
               let parsed = try? SwiftSoup.parse(html, url.absoluteString) else { return nil }

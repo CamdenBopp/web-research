@@ -67,11 +67,11 @@ actor PageReader {
 
     private let ttl: TimeInterval = 15 * 60
     private let maxCachedPages = 24
-    /// Giant documents make SwiftSoup extraction crawl; parsing the first
-    /// ~1.5 MB of markup is more than enough for any article.
+    /// Bound HTML parsing for unusually large pages. The resulting document
+    /// explicitly warns when the source exceeds this limit.
     private static let maxHTMLBytes = 1_500_000
     /// Cap on cached extraction length — windowed reads page within this.
-    private static let maxTextLength = 200_000
+    private static let maxTextLength = 1_000_000
 
     /// HTTP seam — live URLSession by default, cassette record/replay for
     /// the harnesses and offline tests.
@@ -79,15 +79,18 @@ actor PageReader {
 
     /// When a page extracts thin, run its scripts through the JS-free renderer and
     /// re-extract before giving up. On by default; the bound is `jsLimits`.
+    private let transcriptProvider: (any YouTubeTranscriptProvider)?
     private let executesJavaScript: Bool
     private let jsLimits: EvaluationLimits
 
     init(transport: (any HTTPTransport)? = nil,
          executesJavaScript: Bool = true,
-         jsLimits: EvaluationLimits = .default) {
+         jsLimits: EvaluationLimits = .default,
+         transcriptProvider: (any YouTubeTranscriptProvider)? = nil) {
         self.transport = transport ?? URLSessionTransport.shared
         self.executesJavaScript = executesJavaScript
         self.jsLimits = jsLimits
+        self.transcriptProvider = transcriptProvider
     }
 
     /// Returns the extracted page, serving from cache when fresh.
@@ -149,6 +152,23 @@ actor PageReader {
     private nonisolated func fetchAndExtract(url: URL) async throws -> Page {
         guard Self.isFetchable(url) else { throw PageError.newsIndexLink }
 
+        var transcriptWarning: String?
+        if let transcriptProvider, let videoID = VideoPageRecovery.videoID(for: url) {
+            do {
+                try Task.checkCancellation()
+                if let transcript = try await transcriptProvider.transcript(for: videoID) {
+                    try Task.checkCancellation()
+                    let canonical = URL(string: "https://www.youtube.com/watch?v=" + videoID)!
+                    let document = try transcript.document(for: videoID, url: canonical)
+                    return Page(url: url, finalURL: canonical,
+                                text: Self.boundedText(document.rendered(url: canonical)), fetchedAt: Date())
+                }
+                transcriptWarning = "No transcript was available from the configured provider; falling back to page content."
+            } catch is CancellationError { throw CancellationError() }
+            catch {
+                transcriptWarning = "Transcript retrieval failed: \(error.localizedDescription.prefix(300)) Falling back to page content."
+            }
+        }
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
@@ -164,6 +184,7 @@ actor PageReader {
         let mimeType = (response.mimeType ?? "").lowercased()
         let text: String
         var structured: StructuredPayload?
+        var fallbackBytesTruncated = false
 
         // PDFs are often served as octet-stream; the magic bytes are the
         // reliable signal.
@@ -178,18 +199,23 @@ actor PageReader {
             // Structured: hand the bytes to RMATP and keep a short text form
             // only as a fallback for callers that don't speak the protocol.
             structured = StructuredPayload(kind: kind, data: data)
-            text = String(decoding: data.prefix(Self.maxTextLength), as: UTF8.self)
+            fallbackBytesTruncated = data.count > Self.maxTextLength * 4
+            text = String(decoding: data.prefix(Self.maxTextLength * 4), as: UTF8.self)
         } else if mimeType.isEmpty || mimeType.contains("html") || mimeType.contains("xml") {
             // Charset-aware decode (header charset → meta sniff → fallbacks)
             // instead of assuming UTF-8; mojibake poisons everything after.
             let contentTypeHeader = http?.value(forHTTPHeaderField: "Content-Type")
             let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes), contentTypeHeader: contentTypeHeader)
             if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
-            let extracted = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
+            var extracted = await extractHTMLPipeline(html: html, url: finalURL, allowAlternate: true)
+            if let transcriptWarning { extracted.document.warnings.append(transcriptWarning) }
+            if data.count > Self.maxHTMLBytes {
+                extracted.document.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+            }
             text = extracted.document.rendered(url: extracted.url)
             finalURL = extracted.url
         } else if mimeType.hasPrefix("text/") {
-            text = String(decoding: data.prefix(Self.maxTextLength), as: UTF8.self)
+            text = HttpClient.decodeBody(data, contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
         } else {
             throw PageError.unsupportedContentType(mimeType)
         }
@@ -200,10 +226,16 @@ actor PageReader {
         return Page(
             url: url,
             finalURL: finalURL,
-            text: String(trimmed.prefix(Self.maxTextLength)),
+            text: Self.boundedText(trimmed, byteTruncated: fallbackBytesTruncated),
             fetchedAt: Date(),
             structured: structured
         )
+    }
+
+    private static func boundedText(_ text: String, byteTruncated: Bool = false) -> String {
+        guard byteTruncated || text.count > maxTextLength else { return text }
+        let notice = "\n\n[Content truncated at the \(maxTextLength)-character extraction limit. Later content is not available in this cached document.]"
+        return String(text.prefix(maxTextLength - notice.count)) + notice
     }
 
     /// HTML extraction pipeline: FiveFilters → payload recovery → Defuddle,
@@ -220,6 +252,7 @@ actor PageReader {
             }
         }
         var document = Self.extractHTMLDocument(html: html, url: url)
+        if document.kind == "video" { return (document, url) }
 
         // Surface a declared feed alternate: on index/listing pages it is the
         // better next fetch, and it costs one front-matter line.
@@ -234,6 +267,9 @@ actor PageReader {
                let alternate = try? await fetchAlternateHTML(target) {
                 var redirected = await extractHTMLPipeline(html: alternate.html, url: alternate.url, allowAlternate: false)
                 redirected.document.warnings.append("Followed the page's redirect stub to \(alternate.url.absoluteString).")
+                if alternate.truncated {
+                    redirected.document.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+                }
                 // Keep the destination even when it is another app shell, so
                 // callers don't mistake the original redirect for the document.
                 return redirected
@@ -246,6 +282,9 @@ actor PageReader {
                let alternate = try? await fetchAlternateHTML(amp) {
                 var ampDocument = Self.extractHTMLDocument(html: alternate.html, url: alternate.url)
                 if !ampDocument.isThin {
+                    if alternate.truncated {
+                        ampDocument.warnings.append("HTML source exceeded the \(Self.maxHTMLBytes)-byte extraction limit; later content may be missing.")
+                    }
                     ampDocument.extractor += "+amp"
                     ampDocument.warnings.append("Content recovered via the page's AMP alternate.")
                     return (ampDocument, url)
@@ -304,6 +343,7 @@ actor PageReader {
 
     /// One pass of the extractor chain over already-decoded HTML.
     static func extractHTMLDocument(html: String, url: URL) -> ExtractedDocument {
+        if let video = VideoPageRecovery.extract(html: html, url: url) { return video }
         // 0. Pages a dedicated Defuddle site extractor claims (GitHub
         //    issues/PRs, Reddit, Mastodon) — purpose-built beats generic.
         if Defuddle.hasDedicatedExtractor(html: html, url: url),
@@ -312,6 +352,9 @@ actor PageReader {
             return document
         }
 
+        if let specification = SemanticPageRecovery.specification(html: html, url: url) {
+            return specification
+        }
         let payload = PayloadRecovery.recover(html: html, url: url)
         // Typed recipes contain the actual ingredients and instructions, even
         // when generic extraction has already found a substantial introduction.
@@ -469,7 +512,7 @@ actor PageReader {
         return resolved
     }
 
-    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> (html: String, url: URL) {
+    private nonisolated func fetchAlternateHTML(_ url: URL) async throws -> (html: String, url: URL, truncated: Bool) {
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue(searchBrowserUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
@@ -481,7 +524,7 @@ actor PageReader {
         let html = HttpClient.decodeBody(data.prefix(Self.maxHTMLBytes),
                                          contentTypeHeader: http?.value(forHTTPHeaderField: "Content-Type"))
         if Self.isAccessChallenge(html) { throw PageError.accessChallenge }
-        return (html, response.url ?? url)
+        return (html, response.url ?? url, data.count > Self.maxHTMLBytes)
     }
 
     /// A successful HTTP response can still be an interstitial. Match known

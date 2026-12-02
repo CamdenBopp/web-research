@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-02",
+  "round": 2,
+  "baselineCommit": "6ca7cdadc94cba73281271c3097c70cd85b6a806",
+  "method": "16 initial live URLs, followed by PDF, alternative plain-text URL, and API-method checks. Comparisons replay the baseline response bytes plus newly fetched DocC render nodes. Body sizes are diagnostics, not quality scores.",
+  "initialPages": [
+    {
+      "url": "https://developer.apple.com/documentation/swift/array",
+      "before": {
+        "bodyCharacters": 287,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 42386,
+        "extractor": "payload/docc"
+      }
+    },
+    {
+      "url": "https://developer.apple.com/documentation/foundation/urlsession",
+      "before": {
+        "bodyCharacters": 297,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 25183,
+        "extractor": "payload/docc"
+      }
+    },
+    {
+      "url": "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/closures/",
+      "before": {
+        "bodyCharacters": 31957,
+        "extractor": "payload/docc"
+      },
+      "after": {
+        "bodyCharacters": 31957,
+        "extractor": "payload/docc"
+      }
+    },
+    {
+      "url": "https://go.dev/doc/effective_go",
+      "before": {
+        "bodyCharacters": 102267,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 102267,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "before": {
+        "bodyCharacters": 29017,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 29017,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.sqlite.org/lang_select.html",
+      "before": {
+        "bodyCharacters": 21642,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 21642,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.w3.org/TR/WCAG22/",
+      "before": {
+        "bodyCharacters": 3170,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 184680,
+        "extractor": "semantic/specification"
+      }
+    },
+    {
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+      "before": {
+        "bodyCharacters": 3492,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 607195,
+        "extractor": "semantic/specification"
+      }
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/11/pg11.txt",
+      "before": {
+        "bodyCharacters": 0,
+        "extractor": null,
+        "error": "Server returned HTTP 503."
+      },
+      "after": {
+        "bodyCharacters": 0,
+        "extractor": null,
+        "error": "Server returned HTTP 503."
+      }
+    },
+    {
+      "url": "https://xkcd.com/353/",
+      "before": {
+        "bodyCharacters": 847,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 847,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+      "before": {
+        "bodyCharacters": 186,
+        "extractor": "defuddle"
+      },
+      "after": {
+        "bodyCharacters": 3438,
+        "extractor": "payload/youtube-description"
+      }
+    },
+    {
+      "url": "https://www.seriouseats.com/the-best-chocolate-chip-cookies-recipe",
+      "before": {
+        "bodyCharacters": 0,
+        "extractor": null,
+        "error": "Server returned HTTP 404."
+      },
+      "after": {
+        "bodyCharacters": 0,
+        "extractor": null,
+        "error": "Server returned HTTP 404."
+      }
+    },
+    {
+      "url": "https://www.budgetbytes.com/one-pot-creamy-pesto-chicken-pasta/",
+      "before": {
+        "bodyCharacters": 11004,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 11004,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.nature.com/articles/s41586-021-03819-2",
+      "before": {
+        "bodyCharacters": 131258,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 131258,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3180239/",
+      "before": {
+        "bodyCharacters": 62425,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 62425,
+        "extractor": "fivefilters"
+      }
+    },
+    {
+      "url": "https://www.ietf.org/archive/id/draft-ietf-httpbis-message-signatures-19.html",
+      "before": {
+        "bodyCharacters": 13032,
+        "extractor": "fivefilters"
+      },
+      "after": {
+        "bodyCharacters": 285239,
+        "extractor": "semantic/specification"
+      }
+    }
+  ],
+  "unchangedBodies": [
+    "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/closures/",
+    "https://go.dev/doc/effective_go",
+    "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+    "https://www.sqlite.org/lang_select.html",
+    "https://xkcd.com/353/",
+    "https://www.budgetbytes.com/one-pot-creamy-pesto-chicken-pasta/",
+    "https://www.nature.com/articles/s41586-021-03819-2",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC3180239/"
+  ],
+  "followupPages": [
+    {
+      "url": "https://arxiv.org/pdf/1706.03762",
+      "bodyCharacters": 39486,
+      "extractor": "pdfkit"
+    },
+    {
+      "url": "https://www.gutenberg.org/files/11/11-0.txt",
+      "bodyCharacters": 0,
+      "extractor": null,
+      "error": "Server returned HTTP 503."
+    },
+    {
+      "url": "https://developer.apple.com/documentation/foundation/urlsession/data(for:delegate:)",
+      "bodyCharacters": 1130,
+      "extractor": "payload/docc"
+    }
+  ]
+}

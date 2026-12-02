@@ -13,7 +13,18 @@ enum DocCRecovery {
         let parts = pageURL.path.components(separatedBy: "/").filter { !$0.isEmpty }
         guard let start = parts.firstIndex(where: { $0 == "documentation" || $0 == "tutorials" }) else { return nil }
         var components = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)
-        components?.path = "/" + (Array(parts.prefix(start)) + ["data"] + Array(parts.dropFirst(start))).joined(separator: "/").lowercased() + ".json"
+        var deployment = "/" + parts.prefix(start).joined(separator: "/")
+        // Apple serves the app under /tutorials/ while public URLs remain
+        // /documentation/… . Other DocC deployments use a versioned prefix.
+        if let document = try? SwiftSoup.parse(html, pageURL.absoluteString),
+           let base = try? document.select("base[href]").first()?.attr("href"),
+           let resolved = URL(string: base, relativeTo: pageURL)?.absoluteURL,
+           resolved.host == pageURL.host {
+            deployment = resolved.path
+        }
+        let prefix = deployment.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let path = (["data"] + Array(parts.dropFirst(start))).joined(separator: "/").lowercased()
+        components?.path = "/" + (prefix.isEmpty ? "" : prefix + "/") + path + ".json"
         components?.query = nil
         components?.fragment = nil
         return components?.url
@@ -76,6 +87,23 @@ enum DocCRecovery {
         let abstract = inline(node["abstract"] as? [[String: Any]] ?? [])
         if !abstract.isEmpty { sections.append(abstract) }
         for section in node["primaryContentSections"] as? [[String: Any]] ?? [] {
+            for declaration in section["declarations"] as? [[String: Any]] ?? [] {
+                let tokens = declaration["tokens"] as? [[String: Any]] ?? []
+                let code = tokens.compactMap { $0["text"] as? String }.joined()
+                if !code.isEmpty {
+                    let language = (declaration["languages"] as? [String])?.first ?? ""
+                    sections.append("```" + language + "\n" + code + "\n```")
+                }
+            }
+            if let parameters = section["parameters"] as? [[String: Any]], !parameters.isEmpty {
+                var descriptions = ["## Parameters"]
+                for parameter in parameters {
+                    if let name = parameter["name"] as? String { descriptions.append("### `" + name + "`") }
+                    let content = blocks(parameter["content"] as? [[String: Any]] ?? [])
+                    if !content.isEmpty { descriptions.append(content) }
+                }
+                sections.append(descriptions.joined(separator: "\n\n"))
+            }
             let text = blocks(section["content"] as? [[String: Any]] ?? [])
             if !text.isEmpty { sections.append(text) }
         }

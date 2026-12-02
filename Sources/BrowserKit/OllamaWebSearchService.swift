@@ -43,14 +43,16 @@ public final class OllamaWebSearchService: @unchecked Sendable {
     /// Shared instance so the engine registry and caches survive across turns.
     public static let shared = OllamaWebSearchService()
 
+    private let pageReader: PageReader
     private let session: URLSession
     private let searchCache = SearchResultCache()
 
     /// Shared provider catalog: every engine retrieves real results or reports a failure.
     private let searchClient = SearXNGClient.makeDefault()
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .shared, transcriptProvider: (any YouTubeTranscriptProvider)? = nil) {
         self.session = session
+        self.pageReader = transcriptProvider == nil ? PageReader.shared : PageReader(transcriptProvider: transcriptProvider)
     }
 
     // MARK: - Public API
@@ -542,7 +544,7 @@ public final class OllamaWebSearchService: @unchecked Sendable {
                 .filter { !$0.isIndexOnlyLink }
                 .compactMap(\.url)
                 .filter(PageReader.isFetchable)
-            await PageReader.shared.prefetch(Array(prefetchURLs.prefix(2)))
+            await pageReader.prefetch(Array(prefetchURLs.prefix(2)))
 
             entry = Self.makeEntry(from: response, realResults: realResults)
             // Do not pin transient engine failures as empty results for five minutes.
@@ -564,7 +566,7 @@ public final class OllamaWebSearchService: @unchecked Sendable {
         context: PresentationContext
     ) async -> ToolOutcome {
         do {
-            let (page, wasCached) = try await PageReader.shared.page(for: url)
+            let (page, wasCached) = try await pageReader.page(for: url)
             let domains = Self.displayDomain(of: page.finalURL).map { [$0] } ?? []
             // Reuses the search result's number (and title) when the model is
             // reading a result it already saw; a directly-fetched URL gets a
